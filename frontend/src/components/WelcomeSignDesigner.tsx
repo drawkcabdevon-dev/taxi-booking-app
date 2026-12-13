@@ -52,12 +52,11 @@ export default function WelcomeSignDesigner({
     <section id="welcome-sign" className="section sign-section">
       <div className="sign-panel">
         <div className="section-header">
-          <p className="eyebrow-pill">Airport Pick-up</p>
-          <h2>Design Your Welcome Sign</h2>
+          <h2>Design your welcome sign</h2>
           <p className="section-subhead">
-            Landing at Grantley Adams? We&apos;ll meet you at arrivals holding
-            a custom welcome sign with your name on it. Design yours here —
-            it takes a minute — and we&apos;ll have it ready when you land.
+            Landing at Grantley Adams? Bryan &amp; Marcia meet you at
+            arrivals holding a sign with your name on it. Design it here and
+            it rides along with your airport pick-up request.
           </p>
         </div>
 
@@ -74,8 +73,14 @@ export default function WelcomeSignDesigner({
             </div>
 
             <div className="field">
-              <label>What&apos;s the occasion?</label>
-              <div className="sign-chips">
+              <span className="field-label" id="sign-occasion-label">
+                What&apos;s the occasion?
+              </span>
+              <div
+                className="sign-chips"
+                role="group"
+                aria-labelledby="sign-occasion-label"
+              >
                 {OCCASIONS.map((o) => (
                   <button
                     key={o.label}
@@ -103,8 +108,14 @@ export default function WelcomeSignDesigner({
             </div>
 
             <div className="field">
-              <label>Sign style</label>
-              <div className="sign-styles">
+              <span className="field-label" id="sign-style-label">
+                Sign style
+              </span>
+              <div
+                className="sign-styles"
+                role="group"
+                aria-labelledby="sign-style-label"
+              >
                 {STYLES.map((s) => (
                   <button
                     key={s.id}
@@ -130,32 +141,30 @@ export default function WelcomeSignDesigner({
               disabled={name.trim().length < 2}
               onClick={() => onBookWithSign(signText)}
             >
-              Book airport pickup with this sign →
+              Request airport pick-up with this sign
             </button>
             <p className="plan-fineprint">
-              Your sign design goes straight into the booking — no need to
-              type it again.
+              {name.trim().length < 2
+                ? 'Add the name for the sign to continue.'
+                : 'Your sign design goes straight into the request — no need to type it again.'}
             </p>
           </div>
 
           <div className="sign-preview-wrap">
-            <p className="sign-preview-label">Your sign, live</p>
+            <p className="sign-preview-label">Preview</p>
             <div
               className={`sign-preview sign-preview-${style}`}
               role="img"
               aria-label={`Welcome sign preview: ${signLine}`}
             >
-              <span className="sign-preview-plane" aria-hidden="true">
-                ✈
-              </span>
               <span className="sign-preview-text">{signLine}</span>
               <span className="sign-preview-foot">
                 Waymaker Taxi Services · ZM 995
               </span>
             </div>
             <p className="sign-preview-note">
-              A mock of your finished sign — Bryan &amp; Marcia make the real
-              one for your arrival.
+              A preview — Bryan &amp; Marcia make the real sign for your
+              arrival.
             </p>
           </div>
         </div>

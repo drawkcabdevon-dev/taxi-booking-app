@@ -6,17 +6,27 @@
    tour panel, photo step cards, CTA band, column footer. */
 :root {
   --brand-primary: #2e7d5c; /* soft green */
+  --brand-primary-dark: #27684e;
   --brand-accent: #f2d060; /* soft yellow */
   --brand-dark: #14201c;
   --brand-light: #f2f7f3;
+  --brand-tint: #dcefe4;
   --text: #1c2420;
   --muted: #5d6b64;
   --border: #d9e2dd;
   --danger: #b3261e;
   --radius: 12px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   font-family: 'Inter', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color: var(--text);
   background: var(--brand-light);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--brand-tint);
+  color: var(--brand-dark);
 }
 
 html {
@@ -39,10 +49,16 @@ h2,
 h3,
 h4 {
   font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
 }
 
 a {
   color: var(--brand-primary);
+  transition: color 150ms var(--ease-out);
 }
 
 button {
@@ -55,6 +71,33 @@ button {
   background: var(--brand-primary);
   color: #fff;
   font-family: inherit;
+  touch-action: manipulation;
+  transition:
+    transform 140ms var(--ease-out),
+    background-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  button:hover:not(:disabled) {
+    background: var(--brand-primary-dark);
+  }
+
+  button.secondary:hover:not(:disabled),
+  .svc-link:hover,
+  .plan-link:hover {
+    background: transparent;
+  }
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
 }
 
 button.secondary {
@@ -64,7 +107,8 @@ button.secondary {
 }
 
 button:disabled {
-  opacity: 0.5;
+  background: #c8ddd2;
+  color: #41524a;
   cursor: not-allowed;
 }
 
@@ -78,9 +122,19 @@ textarea {
   border-radius: var(--radius);
   background: #fff;
   font-family: inherit;
+  caret-color: var(--brand-primary);
 }
 
-label {
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--brand-primary);
+  outline: 2px solid rgba(46, 125, 92, 0.35);
+  outline-offset: 0;
+}
+
+label,
+.field-label {
   display: block;
   font-weight: 600;
   margin-bottom: 0.35rem;
@@ -134,16 +188,6 @@ label {
   white-space: nowrap;
 }
 
-.topnav-badge {
-  background: var(--brand-light);
-  color: var(--brand-primary);
-  font-family: 'Inter', system-ui, sans-serif;
-  font-size: 0.7rem;
-  font-weight: 700;
-  padding: 0.2rem 0.55rem;
-  border-radius: 999px;
-}
-
 .topnav-links {
   display: flex;
   gap: 1.5rem;
@@ -173,12 +217,6 @@ label {
 
   .topnav-cta {
     margin-left: auto;
-  }
-}
-
-@media (max-width: 480px) {
-  .topnav-badge {
-    display: none;
   }
 }
 
@@ -218,27 +256,12 @@ label {
   color: var(--text);
 }
 
-.hero-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  background: #dcefe4;
-  color: var(--brand-dark);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-size: 0.72rem;
-  font-weight: 700;
-  padding: 0.4rem 0.8rem;
-  border-radius: 999px;
-  margin: 0 0 1.1rem;
-}
 
-.hero-pill-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--brand-accent);
-  flex-shrink: 0;
+.hero-kicker {
+  margin: 0 0 1rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--brand-primary-dark);
 }
 
 .hero-card h1 {
@@ -266,7 +289,6 @@ label {
   flex-wrap: wrap;
   gap: 0.75rem;
   align-items: center;
-  margin-bottom: 1.5rem;
 }
 
 .hero-cta {
@@ -288,27 +310,6 @@ label {
   padding: 0.85rem 1.4rem;
   border-radius: var(--radius);
   font-size: 1rem;
-}
-
-.hero-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1.25rem;
-  border-top: 1px solid var(--border);
-  padding-top: 1.25rem;
-}
-
-.hero-badges span {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--brand-dark);
-}
-
-.hero-badges svg {
-  color: var(--brand-primary);
 }
 
 @media (max-width: 640px) {
@@ -342,7 +343,7 @@ label {
 .section-header h2 {
   font-size: clamp(1.7rem, 4vw, 2.3rem);
   line-height: 1.2;
-  margin: 0.75rem 0;
+  margin: 0 0 0.75rem;
   color: var(--brand-dark);
 }
 
@@ -352,50 +353,10 @@ label {
   margin: 0;
 }
 
-.eyebrow-pill {
-  display: inline-block;
-  background: #dcefe4;
-  color: var(--brand-primary);
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  font-size: 0.72rem;
-  font-weight: 700;
-  padding: 0.35rem 0.85rem;
-  border-radius: 999px;
-  margin: 0;
-}
-
-.eyebrow-pill-dark {
-  background: var(--brand-primary);
-  color: #fff;
-}
-
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 1rem;
-}
-
-.gallery {
-  margin: 1.5rem 0 0.5rem;
-}
-
-.gallery figure {
-  margin: 0;
-}
-
-.gallery img {
-  width: 100%;
-  border-radius: var(--radius);
-  border: 1px solid var(--border);
-  display: block;
-}
-
-.gallery figcaption {
-  text-align: center;
-  color: var(--muted);
-  font-size: 0.9rem;
-  margin-top: 0.5rem;
 }
 
 /* ---- Service cards (landing page) ---- */
@@ -408,10 +369,6 @@ label {
   display: flex;
   flex-direction: column;
   box-shadow: 0 4px 16px rgba(20, 32, 28, 0.05);
-}
-
-.svc-card-popular {
-  border: 2px solid var(--brand-primary);
 }
 
 .svc-card-media {
@@ -429,18 +386,13 @@ label {
   position: absolute;
   top: 0.75rem;
   right: 0.75rem;
-  background: #fff;
-  color: var(--brand-primary);
+  background: var(--brand-accent);
+  color: var(--brand-dark);
   font-size: 0.75rem;
   font-weight: 700;
   padding: 0.3rem 0.65rem;
   border-radius: 999px;
   box-shadow: 0 2px 8px rgba(20, 32, 28, 0.15);
-}
-
-.svc-badge-popular {
-  background: var(--brand-accent);
-  color: var(--brand-dark);
 }
 
 .svc-card-body {
@@ -450,28 +402,10 @@ label {
   flex: 1;
 }
 
-.svc-title-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
-.svc-title-row h3 {
+.svc-card-body h3 {
   margin: 0;
   font-size: 1.15rem;
   line-height: 1.25;
-}
-
-.price-pill {
-  flex-shrink: 0;
-  background: var(--brand-light);
-  color: var(--brand-primary);
-  font-size: 0.75rem;
-  font-weight: 700;
-  padding: 0.3rem 0.6rem;
-  border-radius: 999px;
-  white-space: nowrap;
 }
 
 .svc-card-body > p {
@@ -499,9 +433,17 @@ label {
 .svc-link {
   background: none;
   color: var(--brand-primary);
-  padding: 0;
+  padding: 0.35rem 0;
   font-size: 0.9rem;
+  font-weight: 600;
   white-space: nowrap;
+  text-decoration: none;
+}
+
+.svc-link:hover {
+  color: var(--brand-primary-dark);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 /* ---- Island tour panel ---- */
@@ -527,7 +469,7 @@ label {
 .tour-head h2 {
   font-size: clamp(1.7rem, 4vw, 2.3rem);
   line-height: 1.15;
-  margin: 0.75rem 0;
+  margin: 0 0 0.75rem;
   color: var(--brand-dark);
 }
 
@@ -540,37 +482,12 @@ label {
 .tour-callout {
   flex: 0 1 340px;
   background: #fff;
-  border-left: 4px solid var(--brand-accent);
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 1.25rem;
   display: flex;
   gap: 1rem;
   box-shadow: 0 4px 16px rgba(20, 32, 28, 0.06);
-}
-
-.tour-callout-icon {
-  background: #fdf6d8;
-  color: var(--brand-dark);
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.tour-callout-badge {
-  display: inline-block;
-  background: var(--brand-accent);
-  color: var(--brand-dark);
-  font-size: 0.68rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  padding: 0.2rem 0.55rem;
-  border-radius: 999px;
-  margin: 0 0 0.4rem;
 }
 
 .tour-callout h3 {
@@ -652,10 +569,10 @@ label {
   gap: 0.15rem;
 }
 
-/* 24px tap target with an 8px dot centred inside it. */
+/* 32px tap target with an 8px dot centred inside it. */
 .tour-dot {
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: none;
   background: transparent;
@@ -728,7 +645,7 @@ label {
   bottom: 0;
   transform-style: preserve-3d;
   -webkit-transform-style: preserve-3d;
-  transition: transform 0.6s;
+  transition: transform 0.45s var(--ease-in-out);
 }
 
 .flip-card.flipped .flip-card-inner {
@@ -824,8 +741,21 @@ label {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   .flip-card-inner {
     transition: none;
+  }
+
+  button,
+  a {
+    transition: none;
+  }
+
+  button:active:not(:disabled) {
+    transform: none;
   }
 }
 
@@ -845,6 +775,7 @@ label {
   display: flex;
   gap: 0.9rem;
   align-items: flex-start;
+  flex: 1 1 320px;
 }
 
 .tour-flex-text > svg {
@@ -889,107 +820,53 @@ label {
   }
 }
 
-/* ---- How It Works photo cards ---- */
+/* ---- How It Works steps ---- */
+
+.how-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
 
 .how-card {
   background: #fff;
   border: 1px solid var(--border);
   border-radius: 16px;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  box-shadow: 0 4px 16px rgba(20, 32, 28, 0.05);
+  padding: 1.5rem;
 }
 
-.how-photo {
-  width: 100%;
-  height: 170px;
-  object-fit: cover;
-  display: block;
-}
-
-.how-body {
-  padding: 1.25rem;
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-}
-
-.how-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  background: #dcefe4;
-  color: var(--brand-primary);
-  display: flex;
+.how-num {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--brand-tint);
+  color: var(--brand-primary-dark);
+  font-weight: 700;
   margin-bottom: 1rem;
 }
 
-.how-card:nth-child(3) .how-icon {
-  background: #fdf6d8;
-  color: var(--brand-dark);
-}
-
-.how-step {
-  margin: 0 0 0.3rem;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  color: var(--brand-primary);
-}
-
-.how-body h3 {
+.how-card h3 {
   margin: 0 0 0.5rem;
   font-size: 1.15rem;
 }
 
-.how-body > p:not(.how-step):not(.how-check) {
+.how-card p {
   color: var(--muted);
   line-height: 1.55;
   margin: 0;
-  flex: 1;
-}
-
-.how-check {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  border-top: 1px solid var(--border);
-  margin: 1.1rem 0 0;
-  padding-top: 1rem;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--brand-dark);
-}
-
-.how-check svg {
-  color: var(--brand-primary);
-  flex-shrink: 0;
 }
 
 /* ---- Booking CTA band ---- */
 
 .cta-band {
-  background: linear-gradient(135deg, #2e7d5c 0%, #27684e 100%);
+  background: var(--brand-primary-dark);
   color: #fff;
   border-radius: 24px;
   padding: 3rem;
   box-shadow: 0 16px 40px rgba(46, 125, 92, 0.3);
-}
-
-.cta-eyebrow {
-  display: inline-block;
-  background: rgba(255, 255, 255, 0.15);
-  color: #fff;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  font-size: 0.72rem;
-  font-weight: 700;
-  padding: 0.35rem 0.8rem;
-  border-radius: 999px;
-  margin: 0 0 1.1rem;
 }
 
 .cta-band h2 {
@@ -1049,7 +926,7 @@ label {
   text-transform: uppercase;
   letter-spacing: 0.08em;
   font-size: 0.68rem;
-  color: #bcd4c8;
+  color: #d7e3dc;
   font-weight: 600;
 }
 
@@ -1077,7 +954,7 @@ label {
 }
 
 /* Service card images (booking step 1). The landing page uses its own
-   .svc-card / .how-card classes; the gallery uses its own figure styling. */
+   .svc-card / .how-card classes. */
 .card img {
   width: 100%;
   height: 160px;
@@ -1094,6 +971,15 @@ label {
 
 .muted {
   color: var(--muted);
+}
+
+.error a {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.error p {
+  margin: 0 0 0.5rem;
 }
 
 .error {
@@ -1189,16 +1075,6 @@ label {
   align-items: center;
   gap: 0.5rem;
   flex-wrap: wrap;
-}
-
-.footer-plate {
-  background: var(--brand-light);
-  color: var(--brand-primary);
-  font-family: 'Inter', system-ui, sans-serif;
-  font-size: 0.7rem;
-  font-weight: 700;
-  padding: 0.2rem 0.5rem;
-  border-radius: 999px;
 }
 
 .footer-col p {
@@ -1383,11 +1259,6 @@ label {
   font-size: 1.05rem;
 }
 
-.plan-submit:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
 .plan-fineprint {
   text-align: center;
   color: var(--muted);
@@ -1513,11 +1384,6 @@ label {
   color: var(--brand-dark);
 }
 
-.sign-cta:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
 .sign-preview-wrap {
   display: flex;
   flex-direction: column;
@@ -1567,11 +1433,6 @@ label {
   background: #14532d;
   color: var(--brand-accent);
   border: 6px solid var(--brand-accent);
-}
-
-.sign-preview-plane {
-  font-size: 1.6rem;
-  line-height: 1;
 }
 
 .sign-preview-text {
@@ -1707,7 +1568,7 @@ label {
 }
 
 .cater-cta:hover {
-  filter: brightness(1.07);
+  background: var(--brand-primary-dark);
 }
 
 .cater-panel .plan-fineprint {

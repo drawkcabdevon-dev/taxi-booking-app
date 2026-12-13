@@ -26,12 +26,11 @@ export default function CateringMenu() {
     <section id="catering" className="section cater-section">
       <div className="cater-panel">
         <div className="section-header">
-          <p className="eyebrow-pill">Tour Catering</p>
-          <h2>Bajan Food, On the Tour</h2>
+          <h2>Bajan food, on the tour</h2>
           <p className="section-subhead">
             Proper Bajan cooking, plated and ready along the way. Add
-            catering to your island tour when you book — no stopping to
-            hunt for lunch.
+            catering to your island tour request — no stopping to hunt for
+            lunch.
           </p>
         </div>
 
@@ -41,11 +40,15 @@ export default function CateringMenu() {
               src={cateringMeal}
               alt="Plated Bajan meals — rice, macaroni pie, stewed chicken, plantain, corn and salad"
               className="cater-photo cater-photo-meal"
+              loading="lazy"
+              decoding="async"
             />
             <img
               src={cateringSnacks}
               alt="Waymaker snack boxes with sandwiches, cake and fresh fruit"
               className="cater-photo cater-photo-snacks"
+              loading="lazy"
+              decoding="async"
             />
           </div>
 
@@ -60,11 +63,11 @@ export default function CateringMenu() {
               ))}
             </ul>
             <a href="#plan-your-tour" className="cater-cta">
-              Add catering to my tour →
+              Add catering to my tour
             </a>
             <p className="plan-fineprint">
-              Mention catering in your tour plan and Waymaker confirms it
-              with your booking.
+              Mention catering in your tour plan — Bryan &amp; Marcia confirm
+              it with your tour.
             </p>
           </div>
         </div>
