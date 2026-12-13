@@ -1,7 +1,8 @@
 // Waymaker taxi booking agent — client adapter.
 //
 // The chat UI is driven entirely by an agent turn result, not by hard-coded
-// step components. When a backend is configured (VITE_API_BASE), turns go to
+// step components. When a backend is configured (VITE_API_BASE; the Cloud
+// Run image build sets it to /api, same origin as the site), turns go to
 // the FastAPI /api/chat endpoint, where the ADK agent runs. The static GitHub
 // Pages preview has no backend, so it uses the same turn contract locally —
 // the UI behaves identically and no credentials are needed to preview it.

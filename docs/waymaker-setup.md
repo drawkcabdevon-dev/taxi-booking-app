@@ -37,8 +37,10 @@ don't drive.
 3. **Branding** — logo file and colours. Frontend colours and copy are
    placeholders.
 4. **Domain** — subdomain choice (e.g. taxis.onlineverywhere.com or
-   waymaker.onlineverywhere.com). CORS allow-list, deploy scripts and
-   frontend hosting all wait on this.
+   waymaker.onlineverywhere.com). Frontend hosting is wired (one Cloud Run
+   service serves site + API; see README Deploy); only the domain mapping
+   and DNS wait on the choice. Production is same-origin, so no CORS
+   allow-list entry is needed for it.
 5. **Booking rules** — advance-notice window, cancellation terms, payment
    method (cash / deposit / card?).
 6. **Tour options** — set routes vs custom, durations, what's included.
@@ -50,7 +52,8 @@ don't drive.
 
 - [ ] Rate-quoting process agreed with Bryan & Marcia (no fixed rates in app)
 - [ ] Branding supplied and applied (colours, logo, landing copy)
-- [ ] Domain chosen; CORS allow-list updated; frontend hosting wired
+- [x] Frontend hosting wired (single Cloud Run service, site + API)
+- [ ] Domain chosen and mapped to the Cloud Run service (+ DNS record)
 - [ ] Google Sheet created (Services / Bookings / Profiles tabs)
 - [ ] Service account credentials in Secret Manager / Cloud Run env vars
 - [ ] ADK credentials configured so `/api/chat` uses the live agent

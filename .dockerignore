@@ -1,0 +1,14 @@
+# Keep the Docker build context to source only. The built GitHub Pages
+# preview at the repo root (index.html + assets/) is not part of the image;
+# the frontend is rebuilt inside the Dockerfile.
+.git
+.env
+.env.*
+!.env.example
+/index.html
+/assets
+frontend/node_modules
+frontend/dist
+**/__pycache__
+*.py[cod]
+.DS_Store

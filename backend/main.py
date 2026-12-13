@@ -1,4 +1,4 @@
-"""Waymaker Taxi Services — booking API (FastAPI).
+"""Waymaker Taxi Services — site + booking API (FastAPI).
 
 Taxi-only. Google Sheets stores booking REQUESTS; Gmail notifies the owner.
 Rates are quoted by Bryan & Marcia on review — there are no fixed prices,
@@ -19,6 +19,7 @@ import base64
 import importlib.util
 import json
 import logging
+import mimetypes
 import os
 import sys
 import time
@@ -31,6 +32,7 @@ from typing import Annotated, Any
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, EmailStr, Field
 
 from services_config import get_service, service_to_dict, SERVICES
@@ -55,7 +57,9 @@ ADMIN_KEY = os.environ.get("ADMIN_KEY", "")
 MAX_PASSENGERS = 13  # single 13-seat van
 WHATSAPP_DISPLAY = taxi_agent.WHATSAPP_DISPLAY
 
-# CORS: local dev + the GitHub Pages preview used for review.
+# CORS: local dev + the GitHub Pages preview used for review. Production is
+# same-origin (this service serves the site), so no production origin is
+# needed here.
 ALLOWED_ORIGINS = [
     "http://localhost:5173",
     "http://localhost:8000",
@@ -489,3 +493,56 @@ def list_profiles(
     if email:
         rows = [r for r in rows if r and r[0].lower() == email.lower()]
     return {"profiles": rows}
+
+
+# ---------------------------------------------------------------------------
+# Frontend hosting — one Cloud Run service serves the site and the API
+# (same pattern as Don's Rental). The Docker image builds the frontend into
+# frontend/dist; this catch-all is defined after every /api route so the
+# API always wins. Locally, without a dist build, only the API runs.
+# ---------------------------------------------------------------------------
+
+FRONTEND_DIR = Path(
+    os.environ.get(
+        "FRONTEND_DIST",
+        Path(__file__).resolve().parent.parent / "frontend" / "dist",
+    )
+)
+
+
+def _static_cache_control(rel_path: str) -> str:
+    if rel_path == "index.html":
+        # Always revalidate so a new deploy shows up immediately.
+        return "no-cache"
+    if rel_path.startswith("assets/"):
+        # Vite content-hashes these; they are immutable for the build.
+        return "public, max-age=31536000, immutable"
+    return "public, max-age=86400"
+
+
+if FRONTEND_DIR.is_dir():
+
+    @app.api_route("/{full_path:path}", methods=["GET", "HEAD"])
+    async def serve_frontend(full_path: str) -> FileResponse:
+        """Serve a built frontend file, else index.html for SPA views."""
+        if full_path == "api" or full_path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="Not found.")
+        root = FRONTEND_DIR.resolve()
+        if full_path:
+            file_path = (root / full_path).resolve()
+            if file_path.is_relative_to(root) and file_path.is_file():
+                rel_path = file_path.relative_to(root).as_posix()
+                media_type, _ = mimetypes.guess_type(file_path)
+                return FileResponse(
+                    file_path,
+                    media_type=media_type or "application/octet-stream",
+                    headers={"Cache-Control": _static_cache_control(rel_path)},
+                )
+        index = root / "index.html"
+        if index.is_file():
+            return FileResponse(
+                index,
+                media_type="text/html",
+                headers={"Cache-Control": _static_cache_control("index.html")},
+            )
+        raise HTTPException(status_code=404, detail="Not found.")

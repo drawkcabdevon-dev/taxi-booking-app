@@ -1,7 +1,14 @@
 // Backend API client for the Waymaker taxi booking app.
+//
+// Same-origin by default: the Cloud Run service serves the site and /api/*
+// together, and local dev proxies /api to the backend on :8000 (see
+// vite.config.ts). Set VITE_API_BASE only to point at a backend on another
+// origin; the static Pages preview leaves it unset and falls back locally.
 
-const API_BASE =
-  import.meta.env.VITE_API_BASE ?? 'http://localhost:8000/api';
+const API_BASE = (import.meta.env.VITE_API_BASE?.trim() || '/api').replace(
+  /\/$/,
+  '',
+);
 
 export interface Service {
   id: string;

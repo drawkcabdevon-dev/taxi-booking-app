@@ -46,7 +46,11 @@ Service → Trip → Passengers → Contact → Confirm (booking request, not co
 - **Preview:** https://drawkcabdevon-dev.github.io/taxi-booking-app/ (branch
   `preview`; add a cache-buster like `?v=12` when checking a new build)
 - **Production URL:** TBD — subdomain choice pending
-- **Backend:** Cloud Run (europe-west1) once credentials/domain are wired
+- **Hosting:** one Cloud Run service (europe-west1) serves the site and
+  `/api/*` together — the image builds the frontend and FastAPI serves it
+  from `frontend/dist`, same pattern as Don's Rental. Wiring is in the
+  `Dockerfile` / `cloudbuild.yaml`; deploying needs the GCP project,
+  service secrets and the subdomain mapping (see Deploy below)
 - **Agent:** ADK agent behind `/api/chat`; static preview uses the same turn
   contract locally so it can be reviewed without GCP credentials
 
@@ -74,6 +78,29 @@ back to the local service list and `/api/chat` uses the local agent turn;
 request writes return a clear "not configured" error instead of claiming
 success. See `backend/services_config.py` for the service list.
 
+## Deploy (Cloud Run)
+
+One service serves the site and the API. The root `Dockerfile` builds the
+frontend (`VITE_BASE=/`, `VITE_API_BASE=/api`) and the Python image serves
+it from `frontend/dist` alongside `/api/*`; `agent/` is included because
+`/api/chat` loads it in-process.
+
+1. Merge to `main` (review happens on the `preview` branch first)
+2. Deploy with the Cloud Build trigger on `main`, or manually:
+   `GCP_PROJECT=<project-id> ./deploy-cloudrun.sh`
+3. Set service secrets/env: `SPREADSHEET_ID`, `GOOGLE_SHEETS_CREDENTIALS`,
+   `ADMIN_KEY`, and `GOOGLE_API_KEY` for the live ADK runner. Booking
+   requests return 503 until the Sheets pair is set
+4. Map the chosen subdomain once:
+   `gcloud run domain-mappings create --service waymaker-taxi-backend --domain <subdomain>.onlineverywhere.com --region europe-west1`
+   (plus the DNS record Google returns)
+5. Verify: site loads on the subdomain, `/api/health` is ok, and a test
+   booking request lands in the Bookings sheet
+
+The GitHub Pages preview is separate: rebuild it with
+`npm run build:pages` in `frontend/` (sets the `/taxi-booking-app/` asset
+base) and publish the output to the repo root on `preview`.
+
 ## Environment variables
 
 | Variable | Required | Purpose |
@@ -84,7 +111,8 @@ success. See `backend/services_config.py` for the service list.
 | `GOOGLE_API_KEY` / `GOOGLE_APPLICATION_CREDENTIALS` | For live ADK | Enables the ADK runner; without it `/api/chat` uses the local turn |
 | `ADMIN_KEY` | Yes | API key for admin endpoints (stored in Secret Manager) |
 | `GOOGLE_OAUTH_CLIENT_ID` | Yes | Google Sign-In OAuth client ID |
-| `VITE_API_BASE` | No | Backend API URL; when unset the static preview uses the local agent adapter |
+| `VITE_API_BASE` | No | Frontend API base, build-time. The Docker build sets `/api` (same origin); unset, the static preview chat uses the local agent adapter |
+| `VITE_BASE` | No | Frontend asset base, build-time. `/` on Cloud Run; `build:pages` sets `/taxi-booking-app/` for the Pages preview |
 
 **Critical:** `GOOGLE_SHEETS_CREDENTIALS` must be the **entire service account
 JSON** as a single-line string, not just the key ID.
@@ -111,7 +139,8 @@ JSON** as a single-line string, not just the key ID.
 - Rate limiting on requests (10/min per IP, in-memory; see `backend/main.py`)
 - `GET /api/bookings` and `GET /api/profiles` require the admin key
   (protects customer PII)
-- CORS restricted to local dev + the GitHub Pages preview + the production domain
+- CORS restricted to local dev + the GitHub Pages preview (production is
+  same-origin, so it needs no CORS entry)
 - No PII logged to files
 - Input validation via Pydantic
 
@@ -123,8 +152,8 @@ Deliberately left blank until Waymaker confirms them — do not guess:
   review; do not add fixed rates to the backend or the chat.
 - **Branding** — colours in `frontend/src/index.css` and the landing page
   copy are placeholders; Waymaker has not supplied a logo or palette yet.
-- **Domain** — subdomain undecided; CORS allow-list and deploy scripts use
-  placeholder values.
+- **Domain** — subdomain undecided. Hosting is wired for a single Cloud Run
+  service; only the domain mapping waits on the choice.
 - **Booking rules** — advance-notice window, cancellation terms and payment
   method are still to be confirmed.
 
@@ -144,7 +173,8 @@ Deliberately left blank until Waymaker confirms them — do not guess:
 | `frontend/src/pages/TermsAndConditions.tsx` | Terms & Conditions page |
 | `frontend/src/pages/PrivacyPolicy.tsx` | Privacy Policy page |
 | `frontend/src/pages/AdminDashboard.tsx` | Owner dashboard (stub) |
-| `deploy-cloudrun.sh` | Deploy backend to Cloud Run |
-| `cloudbuild.yaml` | Cloud Build config (auto-deploys on push) |
+| `Dockerfile` | Multi-stage image: frontend build + FastAPI serving site and API |
+| `deploy-cloudrun.sh` | Deploy the single site + API service to Cloud Run |
+| `cloudbuild.yaml` | Cloud Build config (build, push, deploy the one service) |
 | `docs/waymaker-setup.md` | Condensed setup notes + open gaps |
 | `.env` | Secrets (DO NOT COMMIT) |
