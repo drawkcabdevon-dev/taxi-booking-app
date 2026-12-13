@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Service } from '../services/api';
 import {
-  agentMode,
   sendAgentTurn,
   WHATSAPP_DISPLAY,
   type AgentStage,
@@ -54,12 +53,29 @@ export default function ChatWidget({ services }: Props) {
   const [busy, setBusy] = useState(false);
   const [reference, setReference] = useState('');
   const [whatsappUrl, setWhatsappUrl] = useState('');
-  const [mode, setMode] = useState<'adk' | 'offline'>(agentMode);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const fabRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, typing, open, whatsappUrl]);
+
+  // Focus the input when the panel opens; Escape closes it and returns
+  // focus to the button that opened it.
+  useEffect(() => {
+    if (!open) return;
+    inputRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        // The fab remounts on close; focus it once it exists again.
+        requestAnimationFrame(() => fabRef.current?.focus());
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
 
   const greet = () => {
     setMessages([{ from: 'agent', text: GREETING }]);
@@ -109,7 +125,6 @@ export default function ChatWidget({ services }: Props) {
     setStage(result.stage);
     setChips(result.chips ?? []);
     setMessages((m) => [...m, { from: 'agent', text: result.reply }]);
-    setMode(result.mode);
     if (result.submitted && result.reference) {
       setReference(result.reference);
       setWhatsappUrl(result.whatsappUrl ?? '');
@@ -162,6 +177,7 @@ export default function ChatWidget({ services }: Props) {
         <button
           type="button"
           className="chat-fab"
+          ref={fabRef}
           onClick={openChat}
           aria-label="Chat to book your ride"
         >
@@ -179,10 +195,7 @@ export default function ChatWidget({ services }: Props) {
         <div className="chat-panel" role="dialog" aria-label="Waymaker booking assistant">
           <div className="chat-header">
             <div>
-              <strong>Waymaker Agent</strong>
-              <span className="chat-badge">
-                {mode === 'adk' ? 'ADK connected' : 'Preview mode'}
-              </span>
+              <strong>Waymaker booking assistant</strong>
               <span className="chat-stage">{stageLabel[stage]}</span>
             </div>
             <div className="chat-header-actions">
@@ -192,7 +205,10 @@ export default function ChatWidget({ services }: Props) {
               <button
                 type="button"
                 className="chat-close"
-                onClick={() => setOpen(false)}
+                onClick={() => {
+                  setOpen(false);
+                  requestAnimationFrame(() => fabRef.current?.focus());
+                }}
                 aria-label="Close chat"
               >
                 ×
@@ -200,7 +216,7 @@ export default function ChatWidget({ services }: Props) {
             </div>
           </div>
 
-          <div className="chat-messages">
+          <div className="chat-messages" aria-live="polite">
             {messages.map((m, i) => (
               <div key={i} className={`chat-msg ${m.from}`}>
                 {m.text}
@@ -246,6 +262,7 @@ export default function ChatWidget({ services }: Props) {
           >
             <input
               className="chat-input"
+              ref={inputRef}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder={

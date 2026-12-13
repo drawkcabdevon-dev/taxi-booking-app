@@ -525,17 +525,15 @@ function Footer({
     <footer className="footer">
       <div className="footer-inner">
         <div className="footer-col">
-          <p className="footer-brand-name">
-            Waymaker Taxi Services <span className="footer-plate">ZM 995</span>
-          </p>
+          <p className="footer-brand-name">Waymaker Taxi Services</p>
           <p>
-            Friendly, reliable family taxi and island tour service personally
-            hosted by Bryan &amp; Marcia. Welcoming you to experience the
-            authentic warmth and stunning beauty of Barbados.
+            Family-run taxi and island tours with Bryan &amp; Marcia — one
+            13-seat air-conditioned van, ZM 995. &ldquo;Our love to serving
+            you is unfailing.&rdquo;
           </p>
         </div>
         <div className="footer-col">
-          <h4>Quick Links</h4>
+          <h4>Explore</h4>
           <a href="#services" onClick={goToSection('services')}>
             Services &amp; Transfers
           </a>
@@ -559,21 +557,17 @@ function Footer({
           </a>
         </div>
         <div className="footer-col">
-          <h4>Contact &amp; Connect</h4>
+          <h4>Contact</h4>
           <a href="mailto:waymakertaxiservices@gmail.com">
             waymakertaxiservices@gmail.com
           </a>
           <a href="https://www.instagram.com/waymakertaxiservice_995">
             @waymakertaxiservice_995
           </a>
-          <span>Authorized Plate: ZM 995</span>
         </div>
       </div>
       <div className="footer-bottom">
-        <span>
-          © 2026 Waymaker Taxi Services. All rights reserved. Barbados Island
-          Hospitality.
-        </span>
+        <span>© 2026 Waymaker Taxi Services</span>
         <span>
           <a href="#" onClick={goToView('privacy')}>
             Privacy Policy

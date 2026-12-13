@@ -3,10 +3,6 @@ import type { ReactNode } from 'react';
 import type { Service } from '../services/api';
 import { SERVICE_IMAGES } from '../components/serviceImages';
 import vanFront from '../assets/van-front.jpg';
-import waymakerCollage from '../assets/waymaker-collage.jpg';
-import how1 from '../assets/how-1.jpg';
-import how2 from '../assets/how-2.jpg';
-import how3 from '../assets/how-3.jpg';
 import { TOUR_STOPS, type TourStop } from '../components/tourStops';
 import PlanYourTour from '../components/PlanYourTour';
 import WelcomeSignDesigner from '../components/WelcomeSignDesigner';
@@ -19,22 +15,19 @@ interface Props {
 }
 
 // Per-service presentation for the landing cards. Keyed by service id;
-// services without an entry render plainly with a generic link.
+// services without an entry render plainly with a generic link. Only the
+// island tour carries a badge — the other cards' facts are in their copy.
 const SERVICE_META: Record<
   string,
-  { badge: string; popular?: boolean; link: string }
+  { badge?: string; link: string; href?: string }
 > = {
-  'airport-transfer': { badge: 'Grantley Adams (BGI)', link: 'Request Transfer' },
-  'island-tour': {
-    badge: '★ Most Popular',
-    popular: true,
-    link: 'View Tour Details',
-  },
-  'other-function': { badge: 'Private Charter', link: 'Inquire for Events' },
+  'airport-transfer': { link: 'Request transfer' },
+  'island-tour': { badge: 'Most popular', link: 'See the tour', href: '#tour' },
+  'other-function': { link: 'Request private hire' },
 };
 
-function priceLabel(service: Service): string {
-  if (service.rate_tbd || service.price_bbd === null) return 'Price on request';
+function priceLabel(service: Service): string | null {
+  if (service.rate_tbd || service.price_bbd === null) return null;
   return `Bds$${service.price_bbd.toFixed(2)} ${service.pricing_basis}`;
 }
 
@@ -64,64 +57,14 @@ function Icon({
 }
 
 const ICONS = {
-  van: (
-    <>
-      <path d="M3 17V8a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v9" />
-      <path d="M18 10h2a2 2 0 0 1 2 2v5" />
-      <circle cx="7.5" cy="17.5" r="1.8" />
-      <circle cx="16.5" cy="17.5" r="1.8" />
-      <path d="M3 13h13" />
-    </>
-  ),
-  sun: (
-    <>
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-    </>
-  ),
-  plane: (
-    <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
-  ),
   pin: (
     <>
       <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
       <circle cx="12" cy="10" r="3" />
     </>
   ),
-  clipboard: (
-    <>
-      <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
-      <rect x="8" y="2" width="8" height="4" rx="1" />
-    </>
-  ),
-  checkCircle: (
-    <>
-      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-      <path d="M22 4 12 14.01l-3-3" />
-    </>
-  ),
-  check: <path d="M20 6 9 17l-5-5" />,
   chevronLeft: <path d="M15 18l-6-6 6-6" />,
   chevronRight: <path d="M9 18l6-6-6-6" />,
-  glass: (
-    <>
-      <path d="M4 4h16l-8 9-8-9z" />
-      <path d="M12 13v6M8 21h8" />
-    </>
-  ),
-  sliders: (
-    <>
-      <line x1="4" y1="21" x2="4" y2="14" />
-      <line x1="4" y1="10" x2="4" y2="3" />
-      <line x1="12" y1="21" x2="12" y2="12" />
-      <line x1="12" y1="8" x2="12" y2="3" />
-      <line x1="20" y1="21" x2="20" y2="16" />
-      <line x1="20" y1="12" x2="20" y2="3" />
-      <line x1="1" y1="14" x2="7" y2="14" />
-      <line x1="9" y1="8" x2="15" y2="8" />
-      <line x1="17" y1="16" x2="23" y2="16" />
-    </>
-  ),
   mail: (
     <>
       <rect x="2" y="4" width="20" height="16" rx="2" />
@@ -139,31 +82,16 @@ const ICONS = {
 
 const HOW_STEPS = [
   {
-    image: how1,
-    alt: 'Booking a trip on a smartphone',
-    icon: ICONS.van,
-    step: 'STEP 01',
     title: 'Pick a service',
     text: 'Airport transfer, guided island tour, or private hire for your family or group.',
-    check: 'Rates on request',
   },
   {
-    image: how2,
-    alt: 'A palm-lined road on the Barbados east coast',
-    icon: ICONS.clipboard,
-    step: 'STEP 02',
     title: 'Tell us the trip',
     text: 'Pickup, drop-off, date, time and how many are travelling — plus your flight number if you have one.',
-    check: 'Book online in minutes',
   },
   {
-    image: how3,
-    alt: 'Travellers relaxing on lounge chairs at a tropical beach',
-    icon: ICONS.checkCircle,
-    step: 'STEP 03',
-    title: 'Confirm & Relax',
-    text: 'Review the details, confirm, and get an email confirmation.',
-    check: 'Email confirmation included',
+    title: 'Bryan & Marcia confirm',
+    text: 'They review your request, quote the rate, and confirm by email or phone. Nothing is booked until they do.',
   },
 ];
 
@@ -204,7 +132,7 @@ function TourStopCard({ stop, num }: { stop: TourStop; num: number }) {
           <div className="flip-front-label">
             <span className="tour-stop-num">{num}</span>
             <h4>{stop.name}</h4>
-            <span className="flip-hint">Tap to flip</span>
+            <span className="flip-hint">Details</span>
           </div>
         </div>
         <div className="flip-face flip-back">
@@ -245,14 +173,22 @@ function TourStopsCarousel() {
     return (card?.getBoundingClientRect().width ?? 260) + 16;
   };
 
+  const scrollBehavior = (): ScrollBehavior =>
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? 'auto'
+      : 'smooth';
+
   const scrollStops = (dir: number) => {
-    trackRef.current?.scrollBy({ left: dir * cardStep(), behavior: 'smooth' });
+    trackRef.current?.scrollBy({
+      left: dir * cardStep(),
+      behavior: scrollBehavior(),
+    });
   };
 
   const scrollToStop = (index: number) => {
     trackRef.current?.scrollTo({
       left: index * cardStep(),
-      behavior: 'smooth',
+      behavior: scrollBehavior(),
     });
   };
 
@@ -340,7 +276,6 @@ export default function LandingPage({
         <div className="topnav-inner">
           <a className="topnav-brand" href="#top">
             Waymaker Taxi Services
-            <span className="topnav-badge">Barbados</span>
           </a>
           <nav className="topnav-links" aria-label="Sections">
             <a href="#services">Services</a>
@@ -359,12 +294,12 @@ export default function LandingPage({
           className="hero-image"
           src={vanFront}
           alt="The Waymaker 13-seat air-conditioned van, ZM 995"
+          fetchPriority="high"
         />
         <div className="hero-content">
           <div className="hero-card">
-            <p className="hero-pill">
-              <span className="hero-pill-dot" aria-hidden="true" />
-              ZM 995 · Family owned &amp; operated by Bryan &amp; Marcia
+            <p className="hero-kicker">
+              Family owned &amp; operated by Bryan &amp; Marcia · ZM 995
             </p>
             <h1>
               Barbados,
@@ -372,60 +307,29 @@ export default function LandingPage({
               <em>on your schedule.</em>
             </h1>
             <p className="hero-subhead">
-              Island tours, airport pick-ups and private hire — book online in
-              minutes, no phone calls needed.
+              Island tours, airport pick-ups and private hire in a 13-seat
+              air-conditioned van. Send a request online — Bryan &amp; Marcia
+              review it and quote your rate.
             </p>
             <div className="hero-actions">
               <button className="hero-cta" onClick={onBookNow}>
-                Book Now →
+                Request a ride
               </button>
               <a className="hero-secondary" href="#tour">
-                <Icon size={16}>{ICONS.pin}</Icon> Explore Island Tour
+                <Icon size={16}>{ICONS.pin}</Icon> Explore the island tour
               </a>
-            </div>
-            <div className="hero-badges">
-              <span>
-                <Icon size={16}>{ICONS.van}</Icon> 13-Seat A/C Van
-              </span>
-              <span>
-                <Icon size={16}>{ICONS.sun}</Icon> Island Tours
-              </span>
-              <span>
-                <Icon size={16}>{ICONS.plane}</Icon> Airport Transfers
-              </span>
             </div>
           </div>
         </div>
       </section>
 
       <div className="container">
-        <div className="grid gallery">
-          <figure>
-            <img
-              src={vanFront}
-              alt="The Waymaker 13-seat air-conditioned van, ZM 995"
-            />
-            <figcaption>Our 13-seat air-conditioned van — ZM 995</figcaption>
-          </figure>
-          <figure>
-            <img
-              src={waymakerCollage}
-              alt="WayMaker Taxi Service — logo, Bryan with the van, and business card"
-            />
-            <figcaption>
-              WayMaker Taxi Service — “Our love to Serving You is unfailing”
-            </figcaption>
-          </figure>
-        </div>
-
         <section id="services" className="section">
           <div className="section-header">
-            <p className="eyebrow-pill">What We Offer</p>
-            <h2>Friendly, Reliable Island Transportation</h2>
+            <h2>Friendly, reliable island transportation</h2>
             <p className="section-subhead">
-              Experience genuine Bajan hospitality with Bryan behind the wheel
-              and Marcia coordinating your seamless journeys across every
-              parish.
+              Bryan behind the wheel, Marcia coordinating. Rates are quoted
+              on request for every trip.
             </p>
           </div>
           <div className="grid svc-grid">
@@ -436,36 +340,42 @@ export default function LandingPage({
                 service.extras.length > 0
                   ? service.extras.join(' · ')
                   : 'Up to 13 passengers';
+              const price = priceLabel(service);
               return (
-                <article
-                  key={service.id}
-                  className={`svc-card${meta?.popular ? ' svc-card-popular' : ''}`}
-                >
+                <article key={service.id} className="svc-card">
                   <div className="svc-card-media">
-                    {image && <img src={image.src} alt={image.alt} />}
-                    {meta && (
-                      <span
-                        className={`svc-badge${meta.popular ? ' svc-badge-popular' : ''}`}
-                      >
-                        {meta.badge}
-                      </span>
+                    {image && (
+                      <img
+                        src={image.src}
+                        alt={image.alt}
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    )}
+                    {meta?.badge && (
+                      <span className="svc-badge">{meta.badge}</span>
                     )}
                   </div>
                   <div className="svc-card-body">
-                    <div className="svc-title-row">
-                      <h3>{service.name}</h3>
-                      <span className="price-pill">{priceLabel(service)}</span>
-                    </div>
+                    <h3>{service.name}</h3>
                     <p>{service.description}</p>
                     <div className="svc-footer">
-                      <span className="svc-note">{note}</span>
-                      <button
-                        type="button"
-                        className="svc-link"
-                        onClick={onBookNow}
-                      >
-                        {meta?.link ?? 'Book Now'} →
-                      </button>
+                      <span className="svc-note">
+                        {price ? `${price} · ${note}` : note}
+                      </span>
+                      {meta?.href ? (
+                        <a className="svc-link" href={meta.href}>
+                          {meta.link}
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          className="svc-link"
+                          onClick={onBookNow}
+                        >
+                          {meta?.link ?? 'Request a ride'}
+                        </button>
+                      )}
                     </div>
                   </div>
                 </article>
@@ -480,23 +390,15 @@ export default function LandingPage({
           <div className="tour-panel">
             <div className="tour-head">
               <div>
-                <p className="eyebrow-pill eyebrow-pill-dark">
-                  Island Adventure
-                </p>
-                <h2>A Day Around Barbados with Bryan</h2>
+                <h2>A day around Barbados with Bryan</h2>
                 <p className="tour-intro">
                   A guided day around Barbados with Bryan, from Historic
-                  Bridgetown to the east coast — local snacks and Marcia&apos;s
-                  rum punch included.
+                  Bridgetown to the east coast.
                 </p>
               </div>
               <aside className="tour-callout">
-                <div className="tour-callout-icon">
-                  <Icon size={22}>{ICONS.glass}</Icon>
-                </div>
                 <div>
-                  <p className="tour-callout-badge">Included On Tour</p>
-                  <h3>Local Snacks &amp; Marcia&apos;s Rum Punch</h3>
+                  <h3>Snacks &amp; Marcia&apos;s rum punch included</h3>
                   <p>
                     Good Time corn curls, peanuts, cashews and raisin &amp; nut
                     mix — proper Bajan snacks — plus Marcia&apos;s rum punch,
@@ -505,23 +407,19 @@ export default function LandingPage({
                 </div>
               </aside>
             </div>
-            <h3 className="tour-stops-heading">
-              <Icon size={18}>{ICONS.pin}</Icon> Key Highlights Along Your
-              Custom Itinerary
-            </h3>
+            <h3 className="tour-stops-heading">Eight stops around the island</h3>
             <TourStopsCarousel />
             <div className="tour-flex">
               <div className="tour-flex-text">
-                <Icon size={22}>{ICONS.sliders}</Icon>
                 <div>
-                  <strong>100% Flexible &amp; Personalized</strong>
+                  <strong>The route bends to you</strong>
                   <p>
-                    Want more beach time or an extra photo stop? Bryan
-                    customizes each route for you.
+                    More beach time, an extra photo stop, a family visit on
+                    the way — tell Bryan and the day adjusts.
                   </p>
                 </div>
               </div>
-              <button onClick={onBookNow}>Book This Tour</button>
+              <button onClick={onBookNow}>Request this tour</button>
             </div>
           </div>
         </section>
@@ -532,43 +430,35 @@ export default function LandingPage({
 
         <section id="how-it-works" className="section">
           <div className="section-header">
-            <p className="eyebrow-pill">Simple &amp; Easy</p>
-            <h2>How It Works</h2>
+            <h2>How it works</h2>
             <p className="section-subhead">
-              Book your Barbados transport in 3 simple steps.
+              Every trip starts as a request. Bryan &amp; Marcia quote the
+              rate and confirm with you directly.
             </p>
           </div>
-          <div className="grid">
-            {HOW_STEPS.map((s) => (
-              <article key={s.step} className="how-card">
-                <img className="how-photo" src={s.image} alt={s.alt} />
-                <div className="how-body">
-                  <div className="how-icon">
-                    <Icon size={22}>{s.icon}</Icon>
-                  </div>
-                  <p className="how-step">{s.step}</p>
-                  <h3>{s.title}</h3>
-                  <p>{s.text}</p>
-                  <p className="how-check">
-                    <Icon size={16}>{ICONS.check}</Icon> {s.check}
-                  </p>
-                </div>
-              </article>
+          <ol className="grid how-steps">
+            {HOW_STEPS.map((s, i) => (
+              <li key={s.title} className="how-card">
+                <span className="how-num" aria-hidden="true">
+                  {i + 1}
+                </span>
+                <h3>{s.title}</h3>
+                <p>{s.text}</p>
+              </li>
             ))}
-          </div>
+          </ol>
         </section>
 
         <section className="section">
           <div className="cta-band">
-            <p className="cta-eyebrow">ZM 995 · 13 Passengers</p>
             <h2>Ready to explore Barbados with Bryan &amp; Marcia?</h2>
             <p className="cta-copy">
-              Secure your ride in our spacious, air-conditioned 13-seat van
-              (ZM 995). Enjoy dependable airport pickups and unforgettable
-              tailored tours.
+              Send a request for an airport pick-up, an island tour or
+              private hire. Bryan &amp; Marcia review it, quote your rate and
+              confirm by email or phone.
             </p>
             <button className="cta-button" onClick={onBookNow}>
-              Book Your Ride
+              Request a ride
             </button>
             <div className="cta-contacts">
               <div className="cta-contact">
@@ -576,7 +466,7 @@ export default function LandingPage({
                   <Icon size={18}>{ICONS.mail}</Icon>
                 </span>
                 <span className="cta-contact-text">
-                  <small>Direct Email</small>
+                  <small>Email</small>
                   <a href="mailto:waymakertaxiservices@gmail.com">
                     waymakertaxiservices@gmail.com
                   </a>
@@ -591,15 +481,6 @@ export default function LandingPage({
                   <a href="https://www.instagram.com/waymakertaxiservice_995">
                     @waymakertaxiservice_995
                   </a>
-                </span>
-              </div>
-              <div className="cta-contact">
-                <span className="cta-contact-icon">
-                  <Icon size={18}>{ICONS.van}</Icon>
-                </span>
-                <span className="cta-contact-text">
-                  <small>Vehicle Details</small>
-                  <span>ZM 995</span>
                 </span>
               </div>
             </div>

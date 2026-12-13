@@ -3,16 +3,15 @@ import { TOUR_STOPS } from './tourStops';
 import { createBooking } from '../services/api';
 
 /**
- * Plan Your Tour — the concierge planner.
+ * Plan Your Tour — the tour planner.
  *
  * Visitors pick the spots they want to see in advance, choose their dates
- * and party size, and send the plan in. Waymaker's concierge service
- * books it in and confirms everything with the customer by email or
- * phone. Submits through the same POST /api/bookings endpoint as the
- * booking form (service: island-tour, chosen stops in the notes). Until
- * rates and booking storage are connected, a submit lands as a request —
- * same fallback pattern as the chat widget: a WM- reference and a plain
- * note that Waymaker will confirm.
+ * and party size, and send the plan in as a request. Bryan & Marcia
+ * review it, quote the rate and confirm by email or phone. Submits
+ * through the same POST /api/bookings endpoint as the booking form
+ * (service: island-tour, chosen stops in the notes). If the submit
+ * fails, the visitor gets an honest error and a WhatsApp handoff with
+ * the plan filled in — never a made-up reference.
  */
 
 function todayIso(): string {
@@ -23,7 +22,7 @@ type SubmitState =
   | { status: 'idle' }
   | { status: 'sending' }
   | { status: 'booked'; reference: string }
-  | { status: 'requested'; reference: string };
+  | { status: 'error'; whatsappUrl: string };
 
 export default function PlanYourTour() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -64,7 +63,7 @@ export default function PlanYourTour() {
     );
     const notes = [
       `Planned stops: ${stops.join(', ')}.`,
-      'Concierge request — please confirm the date and bookings.',
+      'Tour plan request — please quote the rate and confirm.',
       extraNotes.trim(),
     ]
       .filter(Boolean)
@@ -84,10 +83,21 @@ export default function PlanYourTour() {
       });
       setSubmit({ status: 'booked', reference: res.booking_id });
     } catch {
-      // Rates/storage not connected yet — the plan is still captured as
-      // a request for the concierge to confirm, same as the chat widget.
-      const ref = `WM-${Date.now().toString().slice(-6)}`;
-      setSubmit({ status: 'requested', reference: ref });
+      // Nothing was sent — say so plainly and hand the plan to WhatsApp
+      // with the details filled in, addressed to Marcia's business line.
+      const text = [
+        `Hi Marcia, I'd like to plan an island tour.`,
+        `Stops: ${stops.join(', ')}`,
+        `Date: ${tourDate} · Passengers: ${passengers}`,
+        `Name: ${name.trim()} · Email: ${email.trim()} · Phone: ${phone.trim()}`,
+        extraNotes.trim(),
+      ]
+        .filter(Boolean)
+        .join('\n');
+      setSubmit({
+        status: 'error',
+        whatsappUrl: `https://wa.me/12462397278?text=${encodeURIComponent(text)}`,
+      });
     }
   };
 
@@ -99,18 +109,17 @@ export default function PlanYourTour() {
     <section id="plan-your-tour" className="section plan-section">
       <div className="plan-panel">
         <div className="section-header">
-          <p className="eyebrow-pill">Concierge Service</p>
-          <h2>Plan Your Tour</h2>
+          <h2>Plan your tour</h2>
           <p className="section-subhead">
-            Pick the spots you want to see, tell us the dates you&apos;re
-            looking at, and our concierge service books it in for you — Bryan
-            &amp; Marcia confirm everything with you by email or phone.
+            Pick the spots you want to see and the date you&apos;re looking
+            at. Bryan &amp; Marcia review the plan, quote the rate and
+            confirm by email or phone.
           </p>
         </div>
 
-        {submit.status === 'booked' || submit.status === 'requested' ? (
+        {submit.status === 'booked' ? (
           <div className="plan-confirm">
-            <h3>Your tour plan is in ✓</h3>
+            <h3>Your tour plan is in</h3>
             <p>
               Reference: <strong>{submit.reference}</strong>
             </p>
@@ -223,6 +232,8 @@ export default function PlanYourTour() {
                   <label htmlFor="plan-name">Full name</label>
                   <input
                     id="plan-name"
+                    name="name"
+                    autoComplete="name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Your name"
@@ -232,7 +243,10 @@ export default function PlanYourTour() {
                   <label htmlFor="plan-email">Email</label>
                   <input
                     id="plan-email"
+                    name="email"
                     type="email"
+                    autoComplete="email"
+                    spellCheck={false}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
@@ -242,7 +256,10 @@ export default function PlanYourTour() {
                   <label htmlFor="plan-phone">Phone</label>
                   <input
                     id="plan-phone"
+                    name="phone"
                     type="tel"
+                    autoComplete="tel"
+                    inputMode="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="+1 (246) ..."
@@ -263,6 +280,23 @@ export default function PlanYourTour() {
               </div>
             </div>
 
+            {submit.status === 'error' && (
+              <div className="error" role="alert">
+                <p>
+                  Your plan didn&apos;t go through — nothing was sent. Try
+                  again, or send it to Marcia on WhatsApp with the details
+                  filled in:
+                </p>
+                <a
+                  href={submit.whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Send my tour plan on WhatsApp
+                </a>
+              </div>
+            )}
+
             <button
               type="button"
               className="plan-submit"
@@ -271,11 +305,12 @@ export default function PlanYourTour() {
             >
               {submit.status === 'sending'
                 ? 'Sending your plan…'
-                : 'Send my tour plan →'}
+                : 'Send my tour plan'}
             </button>
             <p className="plan-fineprint">
-              No payment now — Waymaker confirms your dates, bookings and
-              price first.
+              {valid
+                ? 'No payment now. Bryan & Marcia review your plan, quote the rate and confirm by email or phone.'
+                : 'Choose at least one stop, a date and your details to send your plan.'}
             </p>
           </>
         )}
