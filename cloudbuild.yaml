@@ -1,13 +1,21 @@
-# Cloud Build — auto-deploy on push to main.
+# Cloud Build — build and deploy the single Waymaker Cloud Run service.
+# The image contains the built frontend (served by FastAPI from
+# frontend/dist) plus the /api/* backend and the in-process ADK agent, so
+# one service serves the whole site on its subdomain — same pattern as
+# Don's Rental. No separate frontend hosting step.
+#
 # Substitutions (set in the Cloud Build trigger):
-#   _REGION: Cloud Run region (e.g. europe-west1)
-#   _SERVICE: Cloud Run service name (e.g. waymaker-taxi-backend)
-#   _PROJECT: GCP project id
-# Frontend hosting is not wired yet (domain TBD): the build step below
-# produces frontend/dist/; point it at Firebase Hosting or a Cloud Run
-# static service once the subdomain is chosen.
+#   _REGION:  Cloud Run region (europe-west1)
+#   _SERVICE: Cloud Run service name (waymaker-taxi-backend)
+# Project comes from the trigger (${PROJECT_ID}); confirm the GCP project
+# before creating the trigger.
+#
+# Secrets/env (SPREADSHEET_ID, GOOGLE_SHEETS_CREDENTIALS, ADMIN_KEY,
+# GOOGLE_API_KEY for the live ADK runner) are set on the Cloud Run service
+# via Secret Manager / env vars, not here. --update-env-vars below only
+# touches OWNER_EMAIL so redeploys do not wipe that configuration.
 steps:
-  # Build the backend image.
+  # Build the site + API image (multi-stage Dockerfile).
   - name: 'gcr.io/cloud-builders/docker'
     args:
       - 'build'
@@ -17,13 +25,13 @@ steps:
       - 'gcr.io/${PROJECT_ID}/waymaker-taxi-backend:latest'
       - '.'
 
-  # Push the backend image.
+  # Push the image.
   - name: 'gcr.io/cloud-builders/docker'
     args:
       - 'push'
       - 'gcr.io/${PROJECT_ID}/waymaker-taxi-backend:${SHORT_SHA}'
 
-  # Deploy the backend to Cloud Run.
+  # Deploy to Cloud Run.
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
     entrypoint: gcloud
     args:
@@ -34,14 +42,10 @@ steps:
       - '--region=${_REGION}'
       - '--platform=managed'
       - '--allow-unauthenticated'
-      - '--set-env-vars=OWNER_EMAIL=waymakertaxiservices@gmail.com'
-
-  # Build the frontend (artifact only until hosting is wired).
-  - name: 'node:20'
-    entrypoint: 'bash'
-    args:
-      - '-c'
-      - 'cd frontend && npm ci && npm run build'
+      - '--memory=512Mi'
+      - '--timeout=300'
+      - '--concurrency=80'
+      - '--update-env-vars=OWNER_EMAIL=waymakertaxiservices@gmail.com'
 
 substitutions:
   _REGION: europe-west1
