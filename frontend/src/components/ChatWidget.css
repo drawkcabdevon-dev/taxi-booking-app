@@ -162,3 +162,23 @@
   flex-shrink: 0;
   padding: 0.65rem 1rem;
 }
+
+@media (max-width: 640px) {
+  .chat-fab {
+    right: max(0.75rem, env(safe-area-inset-right));
+    bottom: max(0.75rem, env(safe-area-inset-bottom));
+    width: 52px;
+    height: 52px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .chat-fab span {
+    /* Icon-only on small screens; the button keeps its aria-label. */
+    display: none;
+  }
+
+  body {
+    padding-bottom: 4.5rem;
+  }
+}

@@ -68,6 +68,29 @@ const EMPTY_FORM: BookingRequest = {
   return_trip: false,
 };
 
+// Plain Review date: "2027-01-10" + "09:00" -> "10 Jan 2027 at 9:00 AM".
+// Parsed by parts so the customer's chosen local date never shifts
+// across timezones.
+function formatTripWhen(date: string, time: string): string {
+  const months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  const [y, m, d] = date.split('-').map(Number);
+  const [h, min] = time.split(':').map(Number);
+  if (!y || !m || !d || Number.isNaN(h)) return `${date} at ${time}`;
+  const hour12 = h % 12 === 0 ? 12 : h % 12;
+  const ampm = h < 12 ? 'AM' : 'PM';
+  const mins = String(min || 0).padStart(2, '0');
+  return `${d} ${months[m - 1]} ${y} at ${hour12}:${mins} ${ampm}`;
+}
+
+// "a" / "a and b" / "a, b and c" for the disabled-button helper.
+function formatList(items: string[]): string {
+  if (items.length <= 1) return items[0] ?? '';
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
+
 function priceLabel(service: Service | undefined): string {
   if (!service) return '';
   if (service.rate_tbd || service.price_bbd === null) return 'Price on request';
@@ -87,6 +110,17 @@ export default function App() {
   // designer or typed in the booking flow). Rides along in the notes.
   const [welcomeSign, setWelcomeSign] = useState('');
 
+  // Owner dashboard is not linked publicly; it stays reachable by
+  // direct link (#admin) for Bryan & Marcia.
+  useEffect(() => {
+    const checkHash = () => {
+      if (window.location.hash === '#admin') setView('admin');
+    };
+    checkHash();
+    window.addEventListener('hashchange', checkHash);
+    return () => window.removeEventListener('hashchange', checkHash);
+  }, []);
+
   useEffect(() => {
     getServices()
       .then((res) => setServices(res.services))
@@ -99,31 +133,52 @@ export default function App() {
   const set = <K extends keyof BookingRequest>(key: K, value: BookingRequest[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
 
-  const canContinue = (): boolean => {
+  // Required fields still missing on this step, in form order. This
+  // one list drives both the disabled button and the helper naming
+  // what to add, so the two can never disagree.
+  const missingFields = (): string[] => {
     switch (step) {
       case 0:
-        return form.service_id !== '';
-      case 1:
-        return (
-          form.pickup_location.trim().length >= 2 &&
-          form.dropoff_location.trim().length >= 2 &&
-          form.trip_date !== '' &&
-          form.trip_time !== ''
-        );
+        return form.service_id === '' ? ['a service'] : [];
+      case 1: {
+        const missing: string[] = [];
+        if (form.pickup_location.trim().length < 2)
+          missing.push('Pickup location');
+        if (form.dropoff_location.trim().length < 2)
+          missing.push('Drop-off location');
+        if (form.trip_date === '') missing.push('Trip date');
+        if (form.trip_time === '') missing.push('Pickup time');
+        return missing;
+      }
       case 2:
-        return form.passengers >= 1 && form.passengers <= 13;
-      case 3:
-        return (
-          form.customer_name.trim().length >= 2 &&
-          form.customer_email.includes('@') &&
-          form.customer_phone.trim().length >= 7
-        );
+        return form.passengers >= 1 && form.passengers <= 13
+          ? []
+          : ['Passengers'];
+      case 3: {
+        const missing: string[] = [];
+        if (form.customer_name.trim().length < 2) missing.push('Full name');
+        if (!form.customer_email.includes('@')) missing.push('Email');
+        if (form.customer_phone.trim().length < 7) missing.push('Phone');
+        return missing;
+      }
       case 4:
-        return termsAccepted;
+        return termsAccepted
+          ? []
+          : ['your acceptance of the Terms & Conditions and Privacy Policy'];
       default:
-        return false;
+        return [];
     }
   };
+
+  const canContinue = (): boolean => missingFields().length === 0;
+
+  const missing = missingFields();
+  const helperText =
+    missing.length === 0
+      ? ''
+      : step < 4
+        ? `Add ${formatList(missing)} to continue.`
+        : `Add ${formatList(missing)} to send your request.`;
 
   // The welcome-sign design rides along in the booking notes so Waymaker
   // sees it with the airport pickup request.
@@ -224,6 +279,8 @@ export default function App() {
 
       {error && <div className="error">{error}</div>}
 
+      {step < 5 && <p className="required-legend">* Required</p>}
+
       {step === 0 && (
         <div className="grid">
           {services.map((service) => (
@@ -256,6 +313,7 @@ export default function App() {
             value={form.pickup_location}
             onChange={(v) => set('pickup_location', v)}
             placeholder="e.g. Grantley Adams International Airport"
+            required
           />
           <LocationInput
             id="dropoff"
@@ -263,29 +321,54 @@ export default function App() {
             value={form.dropoff_location}
             onChange={(v) => set('dropoff_location', v)}
             placeholder="e.g. Your hotel or address"
+            required
           />
           <div className="field">
-            <label htmlFor="trip-date">Trip date</label>
+            <label htmlFor="trip-date">
+              Trip date<span aria-hidden="true"> *</span>
+            </label>
             <input
               id="trip-date"
               type="date"
+              required
+              aria-required="true"
+              aria-describedby={
+                form.trip_date === '' ? 'trip-date-error' : undefined
+              }
               min={new Date().toISOString().slice(0, 10)}
               value={form.trip_date}
               onChange={(e) => set('trip_date', e.target.value)}
             />
+            {form.trip_date === '' && (
+              <p className="field-error" id="trip-date-error">
+                Trip date is required.
+              </p>
+            )}
             <p className="muted">
               We&apos;ll confirm the date with you — this is a request, not a
               held reservation.
             </p>
           </div>
           <div className="field">
-            <label htmlFor="time">Pickup time</label>
+            <label htmlFor="time">
+              Pickup time<span aria-hidden="true"> *</span>
+            </label>
             <input
               id="time"
               type="time"
+              required
+              aria-required="true"
+              aria-describedby={
+                form.trip_time === '' ? 'time-error' : undefined
+              }
               value={form.trip_time}
               onChange={(e) => set('trip_time', e.target.value)}
             />
+            {form.trip_time === '' && (
+              <p className="field-error" id="time-error">
+                Pickup time is required.
+              </p>
+            )}
           </div>
           <div className="field">
             <label>
@@ -322,15 +405,30 @@ export default function App() {
       {step === 2 && (
         <div className="card">
           <div className="field">
-            <label htmlFor="passengers">How many passengers? (max 13)</label>
+            <label htmlFor="passengers">
+              How many passengers? (max 13)
+              <span aria-hidden="true"> *</span>
+            </label>
             <input
               id="passengers"
               type="number"
+              required
+              aria-required="true"
+              aria-describedby={
+                form.passengers >= 1 && form.passengers <= 13
+                  ? undefined
+                  : 'passengers-error'
+              }
               min={1}
               max={13}
               value={form.passengers}
               onChange={(e) => set('passengers', Number(e.target.value))}
             />
+            {!(form.passengers >= 1 && form.passengers <= 13) && (
+              <p className="field-error" id="passengers-error">
+                Passengers is required.
+              </p>
+            )}
           </div>
           <p className="muted">
             The van seats 13. For larger groups, email us and we will arrange
@@ -342,31 +440,67 @@ export default function App() {
       {step === 3 && (
         <div className="card">
           <div className="field">
-            <label htmlFor="name">Full name</label>
+            <label htmlFor="name">
+              Full name<span aria-hidden="true"> *</span>
+            </label>
             <input
               id="name"
+              required
+              aria-required="true"
+              aria-describedby={
+                form.customer_name.trim() === '' ? 'name-error' : undefined
+              }
               value={form.customer_name}
               onChange={(e) => set('customer_name', e.target.value)}
             />
+            {form.customer_name.trim() === '' && (
+              <p className="field-error" id="name-error">
+                Full name is required.
+              </p>
+            )}
           </div>
           <div className="field">
-            <label htmlFor="email">Email</label>
+            <label htmlFor="email">
+              Email<span aria-hidden="true"> *</span>
+            </label>
             <input
               id="email"
               type="email"
+              required
+              aria-required="true"
+              aria-describedby={
+                form.customer_email.trim() === '' ? 'email-error' : undefined
+              }
               value={form.customer_email}
               onChange={(e) => set('customer_email', e.target.value)}
             />
+            {form.customer_email.trim() === '' && (
+              <p className="field-error" id="email-error">
+                Email is required.
+              </p>
+            )}
           </div>
           <div className="field">
-            <label htmlFor="phone">Phone</label>
+            <label htmlFor="phone">
+              Phone<span aria-hidden="true"> *</span>
+            </label>
             <input
               id="phone"
               type="tel"
+              required
+              aria-required="true"
+              aria-describedby={
+                form.customer_phone.trim() === '' ? 'phone-error' : undefined
+              }
               value={form.customer_phone}
               onChange={(e) => set('customer_phone', e.target.value)}
               placeholder="+1 (246) ..."
             />
+            {form.customer_phone.trim() === '' && (
+              <p className="field-error" id="phone-error">
+                Phone is required.
+              </p>
+            )}
           </div>
           <div className="field">
             <label htmlFor="notes">Notes (optional)</label>
@@ -392,7 +526,8 @@ export default function App() {
             <strong>Trip:</strong> {form.pickup_location} → {form.dropoff_location}
           </p>
           <p>
-            <strong>When:</strong> {form.trip_date} at {form.trip_time}
+            <strong>When:</strong>{' '}
+            {formatTripWhen(form.trip_date, form.trip_time)}
             {form.return_trip ? ' (return trip included)' : ''}
           </p>
           <p>
@@ -412,6 +547,11 @@ export default function App() {
               <input
                 type="checkbox"
                 style={{ width: 'auto', marginRight: '0.5rem' }}
+                required
+                aria-required="true"
+                aria-describedby={
+                  termsAccepted ? undefined : 'terms-error'
+                }
                 checked={termsAccepted}
                 onChange={(e) => setTermsAccepted(e.target.checked)}
               />
@@ -435,7 +575,13 @@ export default function App() {
               >
                 Privacy Policy
               </a>
+              <span aria-hidden="true"> *</span>
             </label>
+            {!termsAccepted && (
+              <p className="field-error" id="terms-error">
+                Acceptance is required.
+              </p>
+            )}
           </div>
         </div>
       )}
@@ -447,7 +593,8 @@ export default function App() {
             Reference: <strong>{confirmed.booking_id}</strong>
           </p>
           <p>
-            {selectedService?.name} — {confirmed.trip_date} at {confirmed.trip_time},{' '}
+            {selectedService?.name} —{' '}
+            {formatTripWhen(confirmed.trip_date, confirmed.trip_time)},{' '}
             {confirmed.passengers} passenger(s).
           </p>
           <p className="muted">
@@ -471,6 +618,12 @@ export default function App() {
         </div>
       )}
 
+      {step < 5 && helperText && (
+        <p className="form-helper" id="step-helper" role="status">
+          {helperText}
+        </p>
+      )}
+
       {step < 5 && (
         <div className="nav">
           <button
@@ -485,11 +638,17 @@ export default function App() {
               type="button"
               onClick={() => setStep(step + 1)}
               disabled={!canContinue()}
+              aria-describedby={helperText ? 'step-helper' : undefined}
             >
               Next
             </button>
           ) : (
-            <button type="button" onClick={submit} disabled={!canContinue() || submitting}>
+            <button
+              type="button"
+              onClick={submit}
+              disabled={!canContinue() || submitting}
+              aria-describedby={helperText ? 'step-helper' : undefined}
+            >
               {submitting ? 'Sending…' : 'Send booking request'}
             </button>
           )}
@@ -574,9 +733,6 @@ function Footer({
           </a>
           <a href="#" onClick={goToView('terms')}>
             Terms of Service
-          </a>
-          <a href="#" onClick={goToView('admin')}>
-            Owner Dashboard
           </a>
         </span>
       </div>

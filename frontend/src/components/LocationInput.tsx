@@ -19,12 +19,14 @@ export default function LocationInput({
   value,
   onChange,
   placeholder,
+  required = false,
 }: {
   id: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
+  required?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(-1);
@@ -33,17 +35,36 @@ export default function LocationInput({
 
   const matches = useMemo(() => matchLocations(value), [value]);
 
+  // Only one location list open at a time: opening this one closes
+  // any other (pickup and drop-off must never stack over the fields
+  // below them).
+  const openList = () => {
+    window.dispatchEvent(
+      new CustomEvent('waymaker:location-open', { detail: id }),
+    );
+    setOpen(true);
+  };
+
+  useEffect(() => {
+    const onOtherOpen = (e: Event) => {
+      if ((e as CustomEvent<string>).detail !== id) setOpen(false);
+    };
+    window.addEventListener('waymaker:location-open', onOtherOpen);
+    return () =>
+      window.removeEventListener('waymaker:location-open', onOtherOpen);
+  }, [id]);
+
   // Close the dropdown on a tap/click outside the field.
   useEffect(() => {
     if (!open) return;
-    const onDown = (e: MouseEvent) => {
+    const onDown = (e: PointerEvent) => {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
         setOpen(false);
       }
     };
-    document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
-  }, [open ]);
+    document.addEventListener('pointerdown', onDown);
+    return () => document.removeEventListener('pointerdown', onDown);
+  }, [open]);
 
   const pick = (loc: SuggestedLocation) => {
     onChange(loc.name);
@@ -56,7 +77,7 @@ export default function LocationInput({
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       if (!open) {
-        setOpen(true);
+        openList();
         setHighlight(0);
         return;
       }
@@ -84,7 +105,10 @@ export default function LocationInput({
 
   return (
     <div className="field">
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id}>
+        {label}
+        {required && <span aria-hidden="true"> *</span>}
+      </label>
       <div className="loc-wrap" ref={wrapRef}>
         <input
           id={id}
@@ -93,15 +117,24 @@ export default function LocationInput({
           autoComplete="off"
           onChange={(e) => {
             onChange(e.target.value);
-            setOpen(true);
+            openList();
             setHighlight(-1);
           }}
-          onFocus={() => setOpen(true)}
+          onFocus={openList}
+          onBlur={(e) => {
+            if (!wrapRef.current?.contains(e.relatedTarget as Node)) {
+              setOpen(false);
+            }
+          }}
           onKeyDown={onKeyDown}
           placeholder={placeholder}
           role="combobox"
           aria-expanded={open}
           aria-autocomplete="list"
+          aria-required={required || undefined}
+          aria-describedby={
+            required && value.trim() === '' ? `${id}-error` : undefined
+          }
         />
         <button
           type="button"
@@ -109,8 +142,12 @@ export default function LocationInput({
           aria-label="Show popular places"
           tabIndex={-1}
           onClick={() => {
-            inputRef.current?.focus();
-            setOpen((o) => !o);
+            if (open) {
+              setOpen(false);
+            } else {
+              inputRef.current?.focus();
+              openList();
+            }
           }}
         >
           ▾
@@ -149,6 +186,11 @@ export default function LocationInput({
       <p className="loc-hint">
         Start typing or pick a popular place — or type any address.
       </p>
+      {required && value.trim() === '' && (
+        <p className="field-error" id={`${id}-error`}>
+          {label} is required.
+        </p>
+      )}
     </div>
   );
 }
