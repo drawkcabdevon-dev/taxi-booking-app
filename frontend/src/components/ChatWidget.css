@@ -182,3 +182,12 @@
     padding-bottom: 4.5rem;
   }
 }
+
+@media (max-width: 480px) {
+  .chat-fab {
+    right: max(0.5rem, env(safe-area-inset-right));
+    bottom: max(0.5rem, env(safe-area-inset-bottom));
+    width: 48px;
+    height: 48px;
+  }
+}
