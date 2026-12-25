@@ -1727,3 +1727,37 @@ label,
     padding-right: 3.25rem;
   }
 }
+
+/* Tour carousel controls overflow (360px proof, 2026-12-25): the row's
+   min-content (40px arrows + 8x32px dots + gaps = ~377px) exceeded the
+   tour panel's ~257px content box, pushing both arrows off-screen.
+   Shrink arrows/dots and panel padding at small widths so the row
+   fits with arrows fully visible. */
+@media (max-width: 640px) {
+  .tour-carousel-controls {
+    gap: 0.5rem;
+    max-width: 100%;
+  }
+
+  .carousel-arrow-inline {
+    width: 36px;
+    height: 36px;
+  }
+
+  .tour-dots {
+    gap: 0.1rem;
+    min-width: 0;
+  }
+
+  .tour-dot {
+    flex: 0 1 22px;
+    width: 22px;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .tour-panel {
+    padding: 1.5rem 1.25rem;
+  }
+}
