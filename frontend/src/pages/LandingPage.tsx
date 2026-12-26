@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Service } from '../services/api';
 import { SERVICE_IMAGES } from '../components/serviceImages';
@@ -270,6 +270,38 @@ export default function LandingPage({
   onBookNow,
   onBookAirportWithSign,
 }: Props) {
+  // Scroll reveals: content is readable by default; only when
+  // IntersectionObserver exists and motion is welcome do sections
+  // start offset and fade/slide in once as they enter view.
+  useEffect(() => {
+    if (
+      typeof IntersectionObserver === 'undefined' ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+    const targets = document.querySelectorAll(
+      '.section-header, .svc-card, .tour-panel, .plan-panel, ' +
+        '.sign-panel, .cater-panel, .how-card, .cta-band',
+    );
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            observer.unobserve(entry.target);
+          }
+        }
+      },
+      { threshold: 0.12, rootMargin: '0px 0px -40px 0px' },
+    );
+    targets.forEach((el) => {
+      el.classList.add('reveal');
+      observer.observe(el);
+    });
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <>
       <header className="topnav">

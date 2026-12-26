@@ -225,7 +225,7 @@ label,
 .hero {
   position: relative;
   overflow: hidden;
-  min-height: 580px;
+  min-height: 540px;
   display: flex;
   align-items: center;
 }
@@ -244,7 +244,7 @@ label,
   width: 100%;
   max-width: 960px;
   margin: 0 auto;
-  padding: 3rem 1rem;
+  padding: 2.5rem 1rem;
 }
 
 .hero-card {
@@ -330,14 +330,14 @@ label,
 /* ---- Landing sections ---- */
 
 .section {
-  padding-top: 3rem;
+  padding-top: 2.5rem;
   scroll-margin-top: 80px;
 }
 
 .section-header {
   text-align: center;
   max-width: 640px;
-  margin: 0 auto 2rem;
+  margin: 0 auto 1.5rem;
 }
 
 .section-header h2 {
@@ -1759,5 +1759,536 @@ label,
 @media (max-width: 480px) {
   .tour-panel {
     padding: 1.5rem 1.25rem;
+  }
+}
+
+/* ---- Incremental polish (2026-12-25): improve what exists ----
+   Devon rejected the Stitch makeover; same brand/layout/content.
+   Calm motion only: hero settles once, sections reveal on scroll,
+   cards lift on fine-pointer hover, carousel rail fades at edges.
+   No autoplay loops, no mouse spotlight, reduced motion respected. */
+
+@keyframes hero-settle {
+  from {
+    transform: scale(1.04);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes hero-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hero-image {
+  animation: hero-settle 1400ms var(--ease-out) both;
+}
+
+.hero-card {
+  animation: hero-card-in 600ms var(--ease-out) both;
+}
+
+/* Scroll reveals: .reveal is added by JS only when motion is welcome,
+   so content is never hidden without the observer. */
+.reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 550ms var(--ease-out),
+    transform 550ms var(--ease-out);
+}
+
+.reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.svc-grid .svc-card.reveal:nth-child(2) {
+  transition-delay: 70ms;
+}
+
+.svc-grid .svc-card.reveal:nth-child(3) {
+  transition-delay: 140ms;
+}
+
+.how-steps .how-card.reveal:nth-child(2) {
+  transition-delay: 70ms;
+}
+
+.how-steps .how-card.reveal:nth-child(3) {
+  transition-delay: 140ms;
+}
+
+/* Card hover: lift + photo zoom inside the frame, fine pointers only. */
+.svc-card {
+  transition:
+    transform 220ms var(--ease-out),
+    box-shadow 220ms var(--ease-out),
+    opacity 550ms var(--ease-out);
+}
+
+.svc-card-media {
+  overflow: hidden;
+}
+
+.svc-card-media img {
+  transition: transform 400ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .svc-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 28px rgba(20, 32, 28, 0.12);
+  }
+
+  .svc-card:hover .svc-card-media img {
+    transform: scale(1.04);
+  }
+
+  .hero-secondary:hover {
+    background: var(--brand-tint);
+  }
+
+  .carousel-arrow:hover {
+    transform: scale(1.06);
+  }
+
+  .tour-dot:hover::after {
+    background: var(--brand-primary);
+  }
+}
+
+.carousel-arrow {
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 150ms var(--ease-out);
+}
+
+.hero-secondary {
+  transition: background-color 150ms var(--ease-out);
+}
+
+/* Carousel rail: smooth snap travel + soft edge fade so cards
+   read as a rail that continues, not a clipped row. */
+.tour-stops {
+  scroll-behavior: smooth;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 24px,
+    #000 calc(100% - 24px),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 24px,
+    #000 calc(100% - 24px),
+    transparent
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-image,
+  .hero-card {
+    animation: none;
+  }
+
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .svc-card,
+  .svc-card-media img,
+  .carousel-arrow {
+    transition: none;
+  }
+
+  .tour-stops {
+    scroll-behavior: auto;
+  }
+}
+
+/* ---- Visual upgrade (2026-12-26): Don's/OLE/Skullabore standard,
+   Waymaker's own theme. Devon: samey/AI-ish, pale headings — so
+   saturated deep green + taxi yellow, heavy headings, strong
+   contrast, imagery with presence. Same layout/flow/content. ---- */
+
+:root {
+  --brand-primary: #14784a;
+  --brand-primary-dark: #0c5a37;
+  --brand-accent: #ffc61a;
+  --brand-dark: #082e1f;
+  --brand-light: #e9f4ec;
+  --brand-tint: #cdeeda;
+  --text: #10201a;
+  --muted: #43564c;
+  --border: #c9dcd0;
+}
+
+body {
+  background: var(--brand-light);
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+/* Dark nav with yellow CTA */
+.topnav {
+  background: var(--brand-dark);
+  border-bottom: 3px solid var(--brand-accent);
+}
+
+.topnav-brand {
+  color: #fff;
+  font-size: 1.15rem;
+}
+
+.topnav-links a {
+  color: #d9eee2;
+  font-weight: 600;
+}
+
+.topnav-links a:hover {
+  color: var(--brand-accent);
+}
+
+.topnav-cta {
+  background: var(--brand-accent);
+  color: var(--brand-dark);
+  font-weight: 800;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .topnav-cta:hover:not(:disabled) {
+    background: #ffd34d;
+  }
+}
+
+/* Hero: deep-green panel over the van photo, yellow accent */
+.hero {
+  min-height: 620px;
+}
+
+.hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(8, 46, 31, 0.55),
+    rgba(8, 46, 31, 0.08) 65%
+  );
+  pointer-events: none;
+}
+
+.hero-content {
+  z-index: 1;
+}
+
+.hero-card {
+  background: rgba(8, 46, 31, 0.94);
+  color: #fff;
+  border-top: 6px solid var(--brand-accent);
+  border-radius: 28px;
+  box-shadow: 0 24px 60px rgba(8, 46, 31, 0.45);
+  padding: 2.5rem;
+  max-width: 620px;
+}
+
+.hero-kicker {
+  color: var(--brand-accent);
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.hero-card h1 {
+  color: #fff;
+  font-size: clamp(2rem, 6vw, 3.9rem);
+  line-height: 1.02;
+}
+
+.hero-card h1 em {
+  color: var(--brand-accent);
+  font-style: normal;
+}
+
+.hero-subhead {
+  color: #d9eee2;
+  font-size: 1.1rem;
+}
+
+.hero-cta {
+  background: var(--brand-accent);
+  color: var(--brand-dark);
+  font-weight: 800;
+  font-size: 1.05rem;
+  padding: 0.95rem 1.9rem;
+  box-shadow: 0 10px 24px rgba(255, 198, 26, 0.4);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hero-cta:hover:not(:disabled) {
+    background: #ffd34d;
+  }
+}
+
+.hero-secondary {
+  background: transparent;
+  color: #fff;
+  border: 2px solid rgba(255, 255, 255, 0.7);
+  font-weight: 700;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hero-secondary:hover {
+    background: rgba(255, 255, 255, 0.14);
+  }
+}
+
+@media (max-width: 640px) {
+  .hero {
+    min-height: 0;
+  }
+
+  .hero-card {
+    padding: 1.75rem 1.5rem;
+  }
+}
+
+/* Section headers with presence */
+.section {
+  padding-top: 3.5rem;
+}
+
+.section-header h2 {
+  font-size: clamp(2rem, 5vw, 3rem);
+  line-height: 1.08;
+  color: var(--brand-dark);
+}
+
+.section-header h2::after {
+  content: '';
+  display: block;
+  width: 72px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--brand-accent);
+  margin: 1rem auto 0;
+}
+
+.section-subhead {
+  font-size: 1.05rem;
+  color: var(--muted);
+}
+
+/* Service cards: bigger imagery, heavier type */
+.svc-card {
+  border: none;
+  border-radius: 20px;
+  box-shadow: 0 10px 30px rgba(8, 46, 31, 0.12);
+}
+
+.svc-card-media img {
+  height: 220px;
+}
+
+.svc-badge {
+  background: var(--brand-accent);
+  color: var(--brand-dark);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.svc-card-body {
+  padding: 1.5rem;
+}
+
+.svc-card-body h3 {
+  font-size: 1.4rem;
+  color: var(--brand-dark);
+}
+
+.svc-link {
+  color: var(--brand-primary-dark);
+  font-weight: 800;
+  font-size: 0.95rem;
+}
+
+/* Tour panel goes deep green */
+.tour-panel {
+  background: var(--brand-dark);
+  color: #fff;
+  border-radius: 28px;
+  box-shadow: 0 24px 50px rgba(8, 46, 31, 0.35);
+}
+
+.tour-head h2 {
+  color: #fff;
+  font-size: clamp(2rem, 5vw, 3rem);
+  line-height: 1.08;
+}
+
+.tour-head p {
+  color: #d9eee2;
+}
+
+.tour-dot::after {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.tour-dot.active::after {
+  background: var(--brand-accent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tour-dot:hover::after {
+    background: var(--brand-accent);
+  }
+}
+
+.carousel-arrow {
+  background: var(--brand-accent);
+  border: none;
+  color: var(--brand-dark);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .carousel-arrow:hover {
+    background: #ffd34d;
+  }
+}
+
+/* Panels: presence via accent edge + shadow */
+.plan-panel,
+.cater-panel {
+  border: none;
+  border-top: 6px solid var(--brand-primary);
+  border-radius: 28px;
+  box-shadow: 0 16px 40px rgba(8, 46, 31, 0.12);
+}
+
+.sign-panel {
+  border-top: 6px solid var(--brand-accent);
+  border-radius: 28px;
+  box-shadow: 0 24px 50px rgba(8, 46, 31, 0.35);
+}
+
+.plan-panel h2,
+.cater-panel h2,
+.sign-panel h2 {
+  font-size: clamp(1.8rem, 4.5vw, 2.6rem);
+  line-height: 1.1;
+}
+
+.cater-photo {
+  background: var(--brand-tint);
+}
+
+/* How it works: bold numbers */
+.how-card {
+  border: none;
+  border-radius: 20px;
+  box-shadow: 0 10px 30px rgba(8, 46, 31, 0.1);
+  padding: 1.75rem;
+}
+
+.how-num {
+  background: var(--brand-accent);
+  color: var(--brand-dark);
+  font-weight: 800;
+  width: 2.4rem;
+  height: 2.4rem;
+  font-size: 1.1rem;
+}
+
+.how-card h3 {
+  font-size: 1.3rem;
+  color: var(--brand-dark);
+}
+
+/* CTA band + footer */
+.cta-band {
+  background: var(--brand-dark);
+  border-top: 6px solid var(--brand-accent);
+  border-radius: 28px;
+}
+
+.cta-band h2 {
+  font-size: clamp(2rem, 5vw, 3rem);
+  line-height: 1.08;
+}
+
+.cta-button {
+  font-weight: 800;
+}
+
+.footer {
+  background: var(--brand-dark);
+  border-top: 3px solid var(--brand-accent);
+  color: #d9eee2;
+}
+
+.footer-brand-name {
+  color: #fff;
+  font-size: 1.2rem;
+}
+
+.footer-col h4 {
+  color: var(--brand-accent);
+}
+
+.footer-col a,
+.footer-col > span,
+.footer-bottom a {
+  color: #d9eee2;
+}
+
+.footer-col a:hover,
+.footer-bottom a:hover {
+  color: var(--brand-accent);
+}
+
+.footer-bottom {
+  border-top-color: rgba(255, 255, 255, 0.2);
+}
+
+/* Booking flow picks up the same confidence, flow unchanged */
+.card {
+  border-radius: 20px;
+  box-shadow: 0 12px 32px rgba(8, 46, 31, 0.12);
+}
+
+.service-card.selected {
+  border-color: var(--brand-primary);
+  box-shadow: 0 0 0 3px rgba(20, 120, 74, 0.25);
+}
+
+@media (max-width: 480px) {
+  .tour-panel {
+    padding: 1.5rem 1.25rem;
+  }
+
+  .plan-panel,
+  .cater-panel,
+  .sign-panel {
+    padding: 1.75rem 1.25rem;
   }
 }
