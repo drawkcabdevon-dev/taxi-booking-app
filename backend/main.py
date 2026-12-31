@@ -21,10 +21,13 @@ import json
 import logging
 import mimetypes
 import os
+import secrets
 import sys
 import time
 from collections import defaultdict, deque
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
+import urllib.parse
+import urllib.request
 from email.message import EmailMessage
 from pathlib import Path
 from typing import Annotated, Any
@@ -54,6 +57,18 @@ log = logging.getLogger("waymaker-taxi")
 OWNER_EMAIL = os.environ.get("OWNER_EMAIL", "waymakertaxiservices@gmail.com")
 SPREADSHEET_ID = os.environ.get("SPREADSHEET_ID", "")
 ADMIN_KEY = os.environ.get("ADMIN_KEY", "")
+TURNSTILE_SECRET_KEY = os.environ.get("TURNSTILE_SECRET_KEY", "")
+WAYMAKER_CALENDAR_ID = os.environ.get("WAYMAKER_CALENDAR_ID", "")
+BOOKING_STATUSES = ("request_received", "quoted", "confirmed", "declined", "completed")
+STATUS_TRANSITIONS = {
+    "request_received": {"quoted", "declined"},
+    "quoted": {"confirmed", "declined"},
+    "confirmed": {"completed", "declined"},
+    "declined": set(),
+    "completed": set(),
+}
+# Bookings columns A-P are the original row; Q-S added Batch 1.
+BOOKING_EXTRA_HEADERS = ["quoted_price", "status_updated_at", "calendar_event_id"]
 MAX_PASSENGERS = 13  # single 13-seat van
 WHATSAPP_DISPLAY = taxi_agent.WHATSAPP_DISPLAY
 
@@ -71,7 +86,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "PATCH"],
     allow_headers=["*"],
 )
 
@@ -131,6 +146,7 @@ def _get_google_service(name: str, version: str):
         scopes = {
             "sheets": ["https://www.googleapis.com/auth/spreadsheets"],
             "gmail": ["https://www.googleapis.com/auth/gmail.send"],
+            "calendar": ["https://www.googleapis.com/auth/calendar.events"],
         }[name]
         creds = service_account.Credentials.from_service_account_info(
             info, scopes=scopes
@@ -195,6 +211,12 @@ class BookingRequestResponse(BaseModel):
     status: str = "request_received"
     rate: str = "quoted on review"
     email_sent: bool
+    customer_email_sent: bool = False
+
+
+class StatusUpdate(BaseModel):
+    status: str
+    quoted_price: float | None = Field(default=None, gt=0)
 
 
 class ChatPayload(BaseModel):
@@ -263,6 +285,122 @@ def _send_email(to: str, subject: str, body: str) -> bool:
         return False
 
 
+def _verify_turnstile(token: str | None, request: Request | None = None) -> None:
+    """Verify Turnstile when a secret is configured. Without a secret the
+    endpoint stays behind the per-IP rate limit (flagged in /api/health)."""
+    if not TURNSTILE_SECRET_KEY:
+        return
+    if not token:
+        raise HTTPException(status_code=400, detail="Verification token required.")
+    data = urllib.parse.urlencode({
+        "secret": TURNSTILE_SECRET_KEY, "response": token,
+        "remoteip": request.client.host if request and request.client else "",
+    }).encode()
+    try:
+        with urllib.request.urlopen(
+            "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+            data=data, timeout=10,
+        ) as resp:
+            ok = json.loads(resp.read()).get("success") is True
+    except Exception:  # noqa: BLE001
+        log.exception("Turnstile verification failed")
+        ok = False
+    if not ok:
+        raise HTTPException(status_code=400, detail="Verification failed. Try again.")
+
+
+def _ensure_booking_columns() -> None:
+    """Write Q1:S1 headers if absent so new columns are labelled. The sheet
+    grid must have at least 19 columns; values update fails loudly in logs."""
+    service = _get_google_service("sheets", "v4")
+    if service is None or not SPREADSHEET_ID:
+        return
+    try:
+        rows = service.spreadsheets().values().get(
+            spreadsheetId=SPREADSHEET_ID, range="Bookings!A1:S1").execute().get("values", [])
+        header = rows[0] if rows else []
+        if len(header) < 19:
+            service.spreadsheets().values().update(
+                spreadsheetId=SPREADSHEET_ID, range="Bookings!Q1:S1",
+                valueInputOption="RAW",
+                body={"values": [BOOKING_EXTRA_HEADERS]}).execute()
+    except Exception:  # noqa: BLE001
+        log.exception("Failed to ensure Bookings extra headers")
+
+
+def _update_booking_cells(row_number: int, status: str, quoted_price: str,
+                          event_id: str) -> bool:
+    service = _get_google_service("sheets", "v4")
+    if service is None or not SPREADSHEET_ID:
+        return False
+    try:
+        values = service.spreadsheets().values()
+        values.update(spreadsheetId=SPREADSHEET_ID,
+                      range=f"Bookings!B{row_number}", valueInputOption="RAW",
+                      body={"values": [[status]]}).execute()
+        values.update(spreadsheetId=SPREADSHEET_ID,
+                      range=f"Bookings!Q{row_number}:S{row_number}",
+                      valueInputOption="RAW",
+                      body={"values": [[quoted_price,
+                                         datetime.now(timezone.utc).isoformat(),
+                                         event_id]]}).execute()
+        return True
+    except Exception:  # noqa: BLE001
+        log.exception("Failed to update booking row %s", row_number)
+        return False
+
+
+def _overlap_warnings(rows: list[list[str]], reference: str, trip_date: str,
+                      trip_time: str) -> list[str]:
+    """Warn when another CONFIRMED trip sits within 2 hours (one van).
+    Pending/quoted requests never block."""
+    warnings = []
+    try:
+        mine = datetime.fromisoformat(f"{trip_date}T{trip_time}")
+    except ValueError:
+        return warnings
+    for row in rows[1:]:
+        if len(row) < 7 or row[0] == reference or row[1] != "confirmed":
+            continue
+        try:
+            other = datetime.fromisoformat(f"{row[5]}T{row[6]}")
+        except ValueError:
+            continue
+        if abs((other - mine).total_seconds()) < 2 * 3600:
+            warnings.append(
+                f"Overlap: confirmed {row[0]} on {row[5]} at {row[6]} "
+                f"is within 2 hours of this trip (one van).")
+    return warnings
+
+
+def _calendar_event(row: list[str], quoted_price: str) -> str:
+    """Create the calendar hold on accept. Config-gated: returns '' and the
+    caller flags it when WAYMAKER_CALENDAR_ID is not set."""
+    if not WAYMAKER_CALENDAR_ID:
+        return ""
+    service = _get_google_service("calendar", "v3")
+    if service is None:
+        return ""
+    start = datetime.fromisoformat(f"{row[5]}T{row[6]}")
+    event = {
+        "summary": f"Waymaker {row[0]} — {row[8]} ({row[7]} pax)",
+        "description": (f"{row[3]} -> {row[4]}\nCustomer: {row[8]} "
+                        f"({row[9]}, {row[10]})\nQuoted: Bds${quoted_price}\n"
+                        f"Notes: {row[11] if len(row) > 11 else ''}"),
+        "start": {"dateTime": start.isoformat(), "timeZone": "America/Barbados"},
+        "end": {"dateTime": (start + timedelta(hours=2)).isoformat(),
+                "timeZone": "America/Barbados"},
+    }
+    try:
+        created = service.events().insert(
+            calendarId=WAYMAKER_CALENDAR_ID, body=event).execute()
+        return created.get("id", "")
+    except Exception:  # noqa: BLE001
+        log.exception("Failed to create calendar event for %s", row[0])
+        return ""
+
+
+
 def _create_request_record(booking: BookingRequest) -> BookingRequestResponse:
     """Store a booking REQUEST and notify the owner. No rate is calculated."""
     if booking.trip_date < date.today():
@@ -276,9 +414,10 @@ def _create_request_record(booking: BookingRequest) -> BookingRequestResponse:
             detail="Booking request storage is not configured yet.",
         )
 
-    reference = f"WM-REQ-{int(time.time())}"
+    reference = f"WM-REQ-{secrets.token_hex(4).upper()}"
     draft = booking.model_dump(mode="json")
     whatsapp = taxi_agent.whatsapp_link(reference, draft)
+    _ensure_booking_columns()
     saved = _append_sheet_row(
         "Bookings",
         [
@@ -298,6 +437,9 @@ def _create_request_record(booking: BookingRequest) -> BookingRequestResponse:
             "rate quoted on review",
             datetime.now().isoformat(),
             whatsapp,
+            "",  # quoted_price (Q)
+            datetime.now(timezone.utc).isoformat(),
+            "",  # calendar_event_id (S)
         ],
     )
     if not saved:
@@ -331,6 +473,22 @@ def _create_request_record(booking: BookingRequest) -> BookingRequestResponse:
             f"Prefilled request: {whatsapp}\n"
         ),
     )
+    customer_sent = _send_email(
+        booking.customer_email,
+        f"Waymaker Taxi — request {reference} received",
+        (
+            f"Hi {booking.customer_name},\n\n"
+            f"Your booking request {reference} is in. This is NOT a confirmed "
+            f"booking yet.\n"
+            f"  Service: {service.name}\n"
+            f"  Trip: {booking.pickup_location} -> {booking.dropoff_location}\n"
+            f"  Date: {booking.trip_date.isoformat()} at {booking.trip_time}\n"
+            f"  Passengers: {booking.passengers}\n\n"
+            f"Bryan & Marcia will review it, quote your rate, and confirm "
+            f"with you by email or phone.\n"
+            f"Questions? WhatsApp {WHATSAPP_DISPLAY}.\n"
+        ),
+    )
     return BookingRequestResponse(
         booking_id=reference,
         service_id=booking.service_id,
@@ -338,6 +496,7 @@ def _create_request_record(booking: BookingRequest) -> BookingRequestResponse:
         trip_time=booking.trip_time,
         passengers=booking.passengers,
         email_sent=owner_sent,
+        customer_email_sent=customer_sent,
     )
 
 
@@ -367,6 +526,8 @@ def health() -> dict:
         "sheets_configured": _sheets_configured(),
         "gmail_configured": _gmail_configured(),
         "adk_agent": taxi_agent.agent_available(),
+        "calendar_configured": bool(WAYMAKER_CALENDAR_ID),
+        "turnstile_configured": bool(TURNSTILE_SECRET_KEY),
     }
 
 
@@ -449,6 +610,7 @@ def create_booking_request(
     """Create a booking REQUEST. No price is sent or calculated — Bryan &
     Marcia quote the rate when they review it."""
     _check_booking_rate_limit(request)
+    _verify_turnstile(booking.turnstile_token, request)
     return _create_request_record(booking)
 
 
@@ -457,6 +619,7 @@ def create_booking(booking: BookingRequest, request: Request) -> BookingResponse
     """Backwards-compatible alias: this now creates a request, not a
     confirmed booking. Older clients keep working without a price."""
     _check_booking_rate_limit(request)
+    _verify_turnstile(booking.turnstile_token, request)
     record = _create_request_record(booking)
     return BookingResponse(
         booking_id=record.booking_id,
@@ -478,6 +641,82 @@ def list_bookings(_admin: None = Depends(_require_admin_key)) -> dict:
             status_code=503, detail="Booking storage is not configured yet."
         )
     return {"bookings": _read_sheet_rows("Bookings")}
+
+
+@app.patch("/api/bookings/{reference}/status")
+def update_booking_status(
+    reference: str, payload: StatusUpdate,
+    _admin: None = Depends(_require_admin_key),
+) -> dict:
+    """Admin lifecycle: request_received -> quoted -> confirmed/declined,
+    confirmed -> completed. Quote required to quote/confirm. Confirming
+    creates the calendar hold (when configured), warns on overlap with
+    other confirmed trips, and emails the customer the confirmed details."""
+    if payload.status not in BOOKING_STATUSES:
+        raise HTTPException(status_code=400, detail="Unknown status.")
+    if not _sheets_configured():
+        raise HTTPException(status_code=503,
+                            detail="Booking storage is not configured yet.")
+    rows = _read_sheet_rows("Bookings")
+    row_number = next((i + 1 for i, r in enumerate(rows)
+                       if r and r[0] == reference), None)
+    if row_number is None:
+        raise HTTPException(status_code=404, detail="Booking not found.")
+    row = rows[row_number - 1] + [""] * 19
+    current = row[1]
+    if payload.status not in STATUS_TRANSITIONS.get(current, set()):
+        raise HTTPException(
+            status_code=409,
+            detail=f"Cannot move {current} -> {payload.status}.")
+    quoted = (f"{payload.quoted_price:.2f}" if payload.quoted_price is not None
+              else row[16])
+    if payload.status in ("quoted", "confirmed") and not quoted:
+        raise HTTPException(status_code=400,
+                            detail="quoted_price is required.")
+    warnings: list[str] = []
+    event_id = row[18]
+    if payload.status == "confirmed":
+        warnings = _overlap_warnings(rows, reference, row[5], row[6])
+        if not event_id:
+            event_id = _calendar_event(row, quoted)
+            if not event_id:
+                warnings.append(
+                    "No calendar hold created: WAYMAKER_CALENDAR_ID not "
+                    "configured or calendar unavailable.")
+    if not _update_booking_cells(row_number, payload.status, quoted, event_id):
+        raise HTTPException(status_code=503, detail="Could not update booking.")
+    customer_email_sent = False
+    if payload.status == "confirmed":
+        customer_email_sent = _send_email(
+            row[9],
+            f"Waymaker Taxi — booking {reference} confirmed",
+            (
+                f"Hi {row[8]},\n\nYour Waymaker trip {reference} is confirmed.\n"
+                f"  Trip: {row[3]} -> {row[4]}\n"
+                f"  Date: {row[5]} at {row[6]}\n"
+                f"  Passengers: {row[7]}\n"
+                f"  Quoted price: Bds${quoted}\n\n"
+                f"Payment and cancellation terms are as agreed with Bryan & "
+                f"Marcia. Questions or changes? WhatsApp {WHATSAPP_DISPLAY}.\n"
+            ),
+        )
+    return {"booking_id": reference, "status": payload.status,
+            "quoted_price": quoted or None, "calendar_event_id": event_id or None,
+            "warnings": warnings, "customer_email_sent": customer_email_sent}
+
+
+@app.get("/api/profiles/lookup")
+def lookup_profile(email: str, request: Request) -> dict:
+    """Scoped autofill lookup: exact-email match only, name/phone only,
+    rate-limited. Full profile list stays admin-only."""
+    _check_booking_rate_limit(request)
+    if not _sheets_configured():
+        raise HTTPException(status_code=503, detail="Booking storage is not configured yet.")
+    for row in _read_sheet_rows("Profiles"):
+        if row and row[0].lower() == email.lower():
+            return {"found": True, "name": row[1] if len(row) > 1 else "",
+                    "phone": row[2] if len(row) > 2 else ""}
+    return {"found": False}
 
 
 @app.get("/api/profiles")
