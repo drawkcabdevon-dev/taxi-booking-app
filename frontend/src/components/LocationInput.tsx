@@ -20,6 +20,8 @@ export default function LocationInput({
   onChange,
   placeholder,
   required = false,
+  showError = true,
+  onBlur,
 }: {
   id: string;
   label: string;
@@ -27,6 +29,8 @@ export default function LocationInput({
   onChange: (value: string) => void;
   placeholder: string;
   required?: boolean;
+  showError?: boolean;
+  onBlur?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(-1);
@@ -124,6 +128,7 @@ export default function LocationInput({
           onBlur={(e) => {
             if (!wrapRef.current?.contains(e.relatedTarget as Node)) {
               setOpen(false);
+              onBlur?.();
             }
           }}
           onKeyDown={onKeyDown}
@@ -133,7 +138,7 @@ export default function LocationInput({
           aria-autocomplete="list"
           aria-required={required || undefined}
           aria-describedby={
-            required && value.trim() === '' ? `${id}-error` : undefined
+            required && showError && value.trim() === '' ? `${id}-error` : undefined
           }
         />
         <button
@@ -186,7 +191,7 @@ export default function LocationInput({
       <p className="loc-hint">
         Start typing or pick a popular place — or type any address.
       </p>
-      {required && value.trim() === '' && (
+      {required && showError && value.trim() === '' && (
         <p className="field-error" id={`${id}-error`}>
           {label} is required.
         </p>

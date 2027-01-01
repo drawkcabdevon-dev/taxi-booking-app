@@ -109,6 +109,10 @@ export default function App() {
   // Custom welcome-sign design for airport pickups (from the homepage
   // designer or typed in the booking flow). Rides along in the notes.
   const [welcomeSign, setWelcomeSign] = useState('');
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [attempted, setAttempted] = useState(false);
+  const showError = (id: string) => attempted || touched[id];
+  const blur = (id: string) => () => setTouched((t) => ({ ...t, [id]: true }));
 
   // Owner dashboard is not linked publicly; it stays reachable by
   // direct link (#admin) for Bryan & Marcia.
@@ -151,13 +155,12 @@ export default function App() {
         return missing;
       }
       case 2:
-        return form.passengers >= 1 && form.passengers <= 13
-          ? []
-          : ['Passengers'];
+        return form.passengers >= 1 && form.passengers <= 13 ? [] : ['__passengers'];
       case 3: {
         const missing: string[] = [];
         if (form.customer_name.trim().length < 2) missing.push('Full name');
-        if (!form.customer_email.includes('@')) missing.push('Email');
+        if (form.customer_email.trim() === '') missing.push('Email');
+        else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.customer_email.trim())) missing.push('__email');
         if (form.customer_phone.trim().length < 7) missing.push('Phone');
         return missing;
       }
@@ -176,9 +179,13 @@ export default function App() {
   const helperText =
     missing.length === 0
       ? ''
-      : step < 4
-        ? `Add ${formatList(missing)} to continue.`
-        : `Add ${formatList(missing)} to send your request.`;
+      : missing.includes('__passengers')
+        ? 'Seats 13 — split larger groups or message us.'
+        : missing.includes('__email')
+          ? 'Check the email address to continue.'
+          : step < 4
+            ? `Add ${formatList(missing)} to continue.`
+            : `Add ${formatList(missing)} to send your request.`;
 
   // The welcome-sign design rides along in the booking notes so Waymaker
   // sees it with the airport pickup request.
@@ -314,6 +321,8 @@ export default function App() {
             onChange={(v) => set('pickup_location', v)}
             placeholder="e.g. Grantley Adams International Airport"
             required
+            showError={showError('pickup')}
+            onBlur={blur('pickup')}
           />
           <LocationInput
             id="dropoff"
@@ -322,6 +331,8 @@ export default function App() {
             onChange={(v) => set('dropoff_location', v)}
             placeholder="e.g. Your hotel or address"
             required
+            showError={showError('dropoff')}
+            onBlur={blur('dropoff')}
           />
           <div className="field">
             <label htmlFor="trip-date">
@@ -333,13 +344,14 @@ export default function App() {
               required
               aria-required="true"
               aria-describedby={
-                form.trip_date === '' ? 'trip-date-error' : undefined
+                form.trip_date === '' && showError('trip-date') ? 'trip-date-error' : undefined
               }
               min={new Date().toISOString().slice(0, 10)}
               value={form.trip_date}
               onChange={(e) => set('trip_date', e.target.value)}
+              onBlur={blur('trip-date')}
             />
-            {form.trip_date === '' && (
+            {form.trip_date === '' && showError('trip-date') && (
               <p className="field-error" id="trip-date-error">
                 Trip date is required.
               </p>
@@ -359,12 +371,13 @@ export default function App() {
               required
               aria-required="true"
               aria-describedby={
-                form.trip_time === '' ? 'time-error' : undefined
+                form.trip_time === '' && showError('time') ? 'time-error' : undefined
               }
               value={form.trip_time}
               onChange={(e) => set('trip_time', e.target.value)}
+              onBlur={blur('time')}
             />
-            {form.trip_time === '' && (
+            {form.trip_time === '' && showError('time') && (
               <p className="field-error" id="time-error">
                 Pickup time is required.
               </p>
@@ -423,16 +436,16 @@ export default function App() {
               max={13}
               value={form.passengers}
               onChange={(e) => set('passengers', Number(e.target.value))}
+              onBlur={blur('passengers')}
             />
-            {!(form.passengers >= 1 && form.passengers <= 13) && (
+            {!(form.passengers >= 1 && form.passengers <= 13) && showError('passengers') && (
               <p className="field-error" id="passengers-error">
-                Passengers is required.
+                {form.passengers > 13 ? 'Maximum 13 passengers.' : 'Passengers is required.'}
               </p>
             )}
           </div>
           <p className="muted">
-            The van seats 13. For larger groups, email us and we will arrange
-            a second vehicle.
+            Seats 13 — split larger groups or message us.
           </p>
         </div>
       )}
@@ -448,12 +461,13 @@ export default function App() {
               required
               aria-required="true"
               aria-describedby={
-                form.customer_name.trim() === '' ? 'name-error' : undefined
+                form.customer_name.trim() === '' && showError('name') ? 'name-error' : undefined
               }
               value={form.customer_name}
               onChange={(e) => set('customer_name', e.target.value)}
+              onBlur={blur('name')}
             />
-            {form.customer_name.trim() === '' && (
+            {form.customer_name.trim() === '' && showError('name') && (
               <p className="field-error" id="name-error">
                 Full name is required.
               </p>
@@ -469,14 +483,15 @@ export default function App() {
               required
               aria-required="true"
               aria-describedby={
-                form.customer_email.trim() === '' ? 'email-error' : undefined
+                showError('email') && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.customer_email.trim()) ? 'email-error' : undefined
               }
               value={form.customer_email}
               onChange={(e) => set('customer_email', e.target.value)}
+              onBlur={blur('email')}
             />
-            {form.customer_email.trim() === '' && (
+            {showError('email') && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.customer_email.trim()) && (
               <p className="field-error" id="email-error">
-                Email is required.
+                {form.customer_email.trim() === '' ? 'Email is required.' : 'Enter a valid email, like name@example.com.'}
               </p>
             )}
           </div>
@@ -490,13 +505,14 @@ export default function App() {
               required
               aria-required="true"
               aria-describedby={
-                form.customer_phone.trim() === '' ? 'phone-error' : undefined
+                form.customer_phone.trim() === '' && showError('phone') ? 'phone-error' : undefined
               }
               value={form.customer_phone}
               onChange={(e) => set('customer_phone', e.target.value)}
+              onBlur={blur('phone')}
               placeholder="+1 (246) ..."
             />
-            {form.customer_phone.trim() === '' && (
+            {form.customer_phone.trim() === '' && showError('phone') && (
               <p className="field-error" id="phone-error">
                 Phone is required.
               </p>
@@ -550,10 +566,11 @@ export default function App() {
                 required
                 aria-required="true"
                 aria-describedby={
-                  termsAccepted ? undefined : 'terms-error'
+                  termsAccepted || !showError('terms') ? undefined : 'terms-error'
                 }
                 checked={termsAccepted}
                 onChange={(e) => setTermsAccepted(e.target.checked)}
+                onBlur={blur('terms')}
               />
               I accept the{' '}
               <a
@@ -577,7 +594,7 @@ export default function App() {
               </a>
               <span aria-hidden="true"> *</span>
             </label>
-            {!termsAccepted && (
+            {!termsAccepted && showError('terms') && (
               <p className="field-error" id="terms-error">
                 Acceptance is required.
               </p>
@@ -629,15 +646,22 @@ export default function App() {
           <button
             type="button"
             className="secondary"
-            onClick={() => (step === 0 ? setView('landing') : setStep(step - 1))}
+            onClick={() => { setAttempted(false); step === 0 ? setView('landing') : setStep(step - 1); }}
           >
             Back
           </button>
           {step < 4 ? (
             <button
               type="button"
-              onClick={() => setStep(step + 1)}
-              disabled={!canContinue()}
+              onClick={() => {
+                if (!canContinue()) {
+                  setAttempted(true);
+                  window.setTimeout(() => document.querySelector<HTMLElement>('.field-error')?.previousElementSibling?.querySelector<HTMLElement>('input,textarea,select')?.focus(), 0);
+                  return;
+                }
+                setAttempted(false);
+                setStep(step + 1);
+              }}
               aria-describedby={helperText ? 'step-helper' : undefined}
             >
               Next
@@ -645,8 +669,8 @@ export default function App() {
           ) : (
             <button
               type="button"
-              onClick={submit}
-              disabled={!canContinue() || submitting}
+              onClick={() => { if (!canContinue()) { setAttempted(true); return; } submit(); }}
+              disabled={submitting}
               aria-describedby={helperText ? 'step-helper' : undefined}
             >
               {submitting ? 'Sending…' : 'Send booking request'}
